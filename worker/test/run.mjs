@@ -116,7 +116,7 @@ ok(brief.ideas[0].body.length <= 20 && brief.ideas[0].open.length === 1 && brief
 ok((await call("GET", `/channels/${ch}/brief`, null, secret(C))).s === 403, "outsiders get no brief");
 ok((await call("DELETE", `/ideas/${idea}`, null, secret(C))).s === 403, "outsiders can't delete");
 ok((await call("DELETE", `/ideas/${idea}`, null, secret(B))).s === 200, "hard delete");
-const left = sql.prepare("SELECT (SELECT COUNT(*) FROM versions WHERE idea_id = ?1) v, (SELECT COUNT(*) FROM grill_cards WHERE idea_id = ?1) g, (SELECT COUNT(*) FROM comments WHERE idea_id = ?1) c, (SELECT COUNT(*) FROM votes WHERE idea_id = ?1) o").get(idea);
+const left = exec("SELECT (SELECT COUNT(*) FROM versions WHERE idea_id = ?1) v, (SELECT COUNT(*) FROM grill_cards WHERE idea_id = ?1) g, (SELECT COUNT(*) FROM comments WHERE idea_id = ?1) c, (SELECT COUNT(*) FROM votes WHERE idea_id = ?1) o", [idea], "get");
 ok(left.v === 0 && left.g === 0 && left.c === 0 && left.o === 0, "nothing of the idea is left");
 ok((await call("PATCH", "/me", { displayName: "Bohdan P." }, secret(B))).s === 200, "rename across channels");
 // 1.1.0 migration: a database made from the 1.0 schema gets channels.context on the Worker's first request
