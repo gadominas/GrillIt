@@ -20,7 +20,7 @@ module.exports = {
   emulator: true,
   caption: 'A new idea grilled in three questions, written up and posted, sped up.',
   shot: { id: 'video', settings: {} },
-  settle: 4200,
+  settle: 3200,
   routes: [{ match: 'api.anthropic.com/v1/messages', respond: async (req) => {
     const b = req.json() || {}, sys = String(b.system || ''), user = String(((b.messages || [])[0] || {}).content || '');
     await sleep(1600);

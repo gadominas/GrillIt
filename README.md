@@ -25,7 +25,8 @@ Write the idea down. Answer the AI's hard questions. Post it with its grill card
 <p align="center">
   <a href="docs/media/intro.mp4"><img src="docs/media/intro-card.webp" width="31%" alt="GrillIt in action: a new idea about a backend guild gets three questions from Claude, one accepted, one left open and one answered by hand, then the AI write-up is posted to the channel with its grill card."></a>
 </p>
-<p align="center"><a href="docs/media/intro.mp4"><b>▶ Watch the full intro</b></a> (0:42)</p>
+<p align="center"><a href="docs/media/intro.mp4"><b>▶ Watch the full intro</b></a> (0:40)</p>
+<p align="center">Or take the tour, with a grill you can try yourself, on the <a href="https://gadominas.github.io/GrillIt/"><b>GrillIt site</b></a>.</p>
 
 ## Screenshots
 

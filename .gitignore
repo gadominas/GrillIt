@@ -2,3 +2,6 @@ node_modules/
 .wrangler/
 .dev.vars
 docs/site/raw/
+site/assets/media/intro.mp4
+site/assets/icon-1024.png
+site/assets/og.png
