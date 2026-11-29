@@ -2,6 +2,12 @@
 
 All notable changes to GrillIt. Generated from `releases.json`; edit that file, not this one.
 
+## 1.1.2 (2026-11-29): Update a channel's context
+
+- ✏️ **Edit, right where you read it**: Owners and co-owners get Edit on the context at the top of the channel.
+- 🧭 **Its own editor**: A full-height editor for what the channel is for, with a character count, Save and Remove.
+- ⚙️ **Easier to find**: The people icon now reads as Channel settings, with the context first and Edit context under it.
+
 ## 1.1.1 (2026-11-29): Room for the whole story
 
 - 📝 **Channel context up to 8,000 characters**: Four times as much as before: purpose, scope, constraints and background, all sent with every grill.

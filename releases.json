@@ -4,6 +4,28 @@
   "script": "GrillIt.js",
   "releases": [
     {
+      "version": "1.1.2",
+      "date": "2026-11-29",
+      "title": "Update a channel's context",
+      "highlights": [
+        {
+          "icon": "✏️",
+          "title": "Edit, right where you read it",
+          "text": "Owners and co-owners get Edit on the context at the top of the channel."
+        },
+        {
+          "icon": "🧭",
+          "title": "Its own editor",
+          "text": "A full-height editor for what the channel is for, with a character count, Save and Remove."
+        },
+        {
+          "icon": "⚙️",
+          "title": "Easier to find",
+          "text": "The people icon now reads as Channel settings, with the context first and Edit context under it."
+        }
+      ]
+    },
+    {
       "version": "1.1.1",
       "date": "2026-11-29",
       "title": "Room for the whole story",
