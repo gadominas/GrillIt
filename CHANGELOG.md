@@ -2,6 +2,16 @@
 
 All notable changes to GrillIt. Generated from `releases.json`; edit that file, not this one.
 
+## 1.4.0 (2026-11-29): See what changed
+
+- 🟩 **Changes between versions**: Tap from version to version: words added in green, removed ones struck through, and a renamed title.
+- 🧩 **The grill card, compared**: New, Reworded, Settled and Changed questions are marked, with what they said before.
+- 🎚️ **Show changes, on or off**: One switch beside the versions (or in Settings › Appearance), remembered.
+
+**Fixes**
+
+- A regrill's card kept only its own questions; it now carries over every earlier decision the regrill didn't revisit, so a new version's card is the whole picture
+
 ## 1.3.0 (2026-11-29): Never stuck on Loading
 
 - ⏳ **Loading you can see through**: A small animation while it loads; after 8 seconds, Try again and Show what's happening. A failure says why, at once.

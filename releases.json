@@ -4,6 +4,31 @@
   "script": "GrillIt.js",
   "releases": [
     {
+      "version": "1.4.0",
+      "date": "2026-11-29",
+      "title": "See what changed",
+      "highlights": [
+        {
+          "icon": "🟩",
+          "title": "Changes between versions",
+          "text": "Tap from version to version: words added in green, removed ones struck through, and a renamed title."
+        },
+        {
+          "icon": "🧩",
+          "title": "The grill card, compared",
+          "text": "New, Reworded, Settled and Changed questions are marked, with what they said before."
+        },
+        {
+          "icon": "🎚️",
+          "title": "Show changes, on or off",
+          "text": "One switch beside the versions (or in Settings › Appearance), remembered."
+        }
+      ],
+      "fixes": [
+        "A regrill's card kept only its own questions; it now carries over every earlier decision the regrill didn't revisit, so a new version's card is the whole picture"
+      ]
+    },
+    {
       "version": "1.3.0",
       "date": "2026-11-29",
       "title": "Never stuck on Loading",
