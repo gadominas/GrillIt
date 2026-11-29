@@ -46,6 +46,10 @@ curl -s -X POST https://grillit.<your-subdomain>.workers.dev/admin/creator-codes
 node test/run.mjs     # Node 22+: the Worker against a real SQLite database, 39 checks
 ```
 
+## Updating
+
+Re-run `./deploy.sh` (or `npx wrangler deploy` from `worker/`). Schema changes apply themselves: 1.1.0 adds `channels.context` on its first request, so there's nothing to run by hand.
+
 ## API
 
 Every request but `/health`, `/devices`, `/i/…`, `/c/…` and `/admin/…` carries `Authorization: Bearer <device secret>`.
@@ -59,7 +63,8 @@ Every request but `/health`, `/devices`, `/i/…`, `/c/…` and `/admin/…` car
 | `PATCH /me` | device | My display name, in every channel |
 | `POST /channels` | holder of a creator code | Creates a channel; the caller is owner |
 | `POST /join` | holder of an invite | Joins as member |
-| `PATCH /channels/:id` | owner, co-owner | Rename |
+| `PATCH /channels/:id` | owner, co-owner | `{ name }` and/or `{ context }`: what the channel is for (2,000 characters) |
+| `GET /channels/:id/brief` | member | What the AI grills against: the channel's context and its other ideas, newest first, each with its current text (`chars`, default 500), what its grill settled and left open; `limit` (default 40, at most 100), `exclude` (the idea being regrilled) |
 | `GET /channels/:id/ideas` | member | Ideas, newest first, with card counts, votes and comment counts |
 | `POST /channels/:id/ideas` | member | Version 1 and its grill card; refused without a card |
 | `GET /channels/:id/members` | member | Members; unused invites for owners and co-owners |

@@ -99,10 +99,32 @@ const memB = (await call("GET", `/channels/${ch}/members`, null, secret(B))).j;
 ok(memB.invites.length === 1, "unused invite is listed for managers");
 ok((await call("DELETE", `/channels/${ch}/invites/${memB.invites[0].id}`, null, secret(B))).s === 200, "invite revoked");
 ok((await call("POST", "/join", { token: inv2, displayName: "Eve" }, secret(C))).s === 403, "a revoked invite doesn't work");
+// 1.1.0: channel context and the brief the AI grills against
+ok((await call("PATCH", `/channels/${ch}`, { context: "Ideas that cut build and release time. Budget: no new paid tools this year." }, secret(B))).s === 200, "the owner sets the channel's context");
+ok((await call("PATCH", `/channels/${ch}`, { context: "hijack" }, secret(C))).s === 403, "an outsider can't");
+ok((await call("GET", "/me/channels", null, secret(B))).j.channels[0].context.startsWith("Ideas that cut build"), "the channel list carries the context");
+const second = (await call("POST", `/channels/${ch}/ideas`, { title: "Nightly dependency updates", body: "A bot opens one PR a night with every dependency bump.", card: card(3) }, secret(B))).j.idea.id;
+const brief = (await call("GET", `/channels/${ch}/brief?limit=40&chars=20&exclude=${second}`, null, secret(B))).j;
+ok(brief.channel.context.includes("no new paid tools"), "the brief has the context");
+ok(brief.ideas.length === 1 && brief.ideas[0].id === idea && brief.total === 1, "the brief lists the channel's other ideas, without the one being grilled");
+ok(brief.ideas[0].body.length <= 20 && brief.ideas[0].open.length === 1 && brief.ideas[0].settled.length === 3, "each with its text cut to size, open and settled items (" + brief.ideas[0].open.length + " open, " + brief.ideas[0].settled.length + " settled)");
+ok((await call("GET", `/channels/${ch}/brief`, null, secret(C))).s === 403, "outsiders get no brief");
 ok((await call("DELETE", `/ideas/${idea}`, null, secret(C))).s === 403, "outsiders can't delete");
 ok((await call("DELETE", `/ideas/${idea}`, null, secret(B))).s === 200, "hard delete");
-const left = sql.prepare("SELECT (SELECT COUNT(*) FROM versions) v, (SELECT COUNT(*) FROM grill_cards) g, (SELECT COUNT(*) FROM comments) c, (SELECT COUNT(*) FROM votes) o").get();
+const left = sql.prepare("SELECT (SELECT COUNT(*) FROM versions WHERE idea_id = ?1) v, (SELECT COUNT(*) FROM grill_cards WHERE idea_id = ?1) g, (SELECT COUNT(*) FROM comments WHERE idea_id = ?1) c, (SELECT COUNT(*) FROM votes WHERE idea_id = ?1) o").get(idea);
 ok(left.v === 0 && left.g === 0 && left.c === 0 && left.o === 0, "nothing of the idea is left");
 ok((await call("PATCH", "/me", { displayName: "Bohdan P." }, secret(B))).s === 200, "rename across channels");
+// 1.1.0 migration: a database made from the 1.0 schema gets channels.context on the Worker's first request
+{
+  const old = new DatabaseSync(":memory:");
+  old.exec(readFileSync(new URL("../schema.sql", import.meta.url), "utf8").replace(/,\n\s*context TEXT NOT NULL DEFAULT ''[^\n]*/, ""));
+  ok(!old.prepare("PRAGMA table_info(channels)").all().some((c) => c.name === "context"), "a 1.0 database has no context column");
+  const oldEnv = { DB: { prepare(q) { const st = { args: [], bind(...a) { st.args = a; return st; }, first: async () => old.prepare(q).get(...st.args) || null, all: async () => ({ results: old.prepare(q).all(...st.args) }), run: async () => ({ meta: { changes: Number(old.prepare(q).run(...st.args).changes) } }) }; return st; } } };
+  const fresh = (await import("../src/index.js?migration")).default;
+  const r = await fresh.fetch(new Request(BASE + "/health"), oldEnv);
+  ok(r.status === 200 && old.prepare("PRAGMA table_info(channels)").all().some((c) => c.name === "context"), "the Worker adds it on its first request");
+  const again = (await import("../src/index.js?migration-again")).default;
+  ok((await again.fetch(new Request(BASE + "/health"), oldEnv)).status === 200, "and a second Worker starts fine on the migrated database");
+}
 console.log(`\n${n - fails}/${n} passed`);
 process.exit(fails ? 1 : 0);

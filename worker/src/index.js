@@ -3,8 +3,8 @@
 // or a grill session: grilling runs on each member's iPhone, and only the finished post and its card arrive here.
 // Device secrets, invite tokens and creator codes are stored only as SHA-256 hashes.
 
-const VERSION = "1.0.0";
-const LIMIT = { title: 80, body: 6000, comment: 2000, name: 60, displayName: 40, field: 1200, items: 60 };
+const VERSION = "1.1.0";
+const LIMIT = { title: 80, body: 6000, comment: 2000, name: 60, displayName: 40, field: 1200, items: 60, context: 2000 };
 
 const json = (o, s = 200) => new Response(JSON.stringify(o), { status: s, headers: { "Content-Type": "application/json; charset=utf-8", "Cache-Control": "no-store" } });
 const fail = (msg, s = 400) => json({ error: msg }, s);
@@ -17,6 +17,14 @@ function token(bytes = 24) {
   return btoa(String.fromCharCode(...a)).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
 }
 async function body(req) { try { return await req.json(); } catch (e) { return {}; } }
+
+// ── schema changes, applied by the Worker itself on its first request, so a redeploy is all an update needs ──
+// 1.1.0: channels.context. A database made from the 1.1.0 schema already has it ("duplicate column": nothing to do).
+let migrated = null;
+async function migrate(env) {
+  try { await env.DB.prepare("ALTER TABLE channels ADD COLUMN context TEXT NOT NULL DEFAULT ''").run(); }
+  catch (e) { if (!/duplicate column/i.test(String((e && e.message) || e))) console.error('migration 1.1.0: ' + ((e && e.message) || e)); }
+}
 
 // ── who is asking ──
 async function device(req, env) {
@@ -52,7 +60,7 @@ async function channelSummary(env, ch, m) {
       WHERE i.channel_id = ? ORDER BY i.updated_at DESC LIMIT 20`).bind(ch.id).all(),
   ]);
   const rec = recent.results || [];
-  return { id: ch.id, name: ch.name, role: m.role, memberId: m.id, displayName: m.display_name, memberCount: counts.members, ideaCount: counts.ideas,
+  return { id: ch.id, name: ch.name, context: ch.context || "", role: m.role, memberId: m.id, displayName: m.display_name, memberCount: counts.members, ideaCount: counts.ideas,
     latestAt: rec[0] ? rec[0].updated_at : ch.created_at, recent: rec.map((r) => ({ id: r.id, title: r.title, author: r.author, authorId: r.author_id, at: r.updated_at })) };
 }
 function cleanCard(c) {   // the server recounts; it never trusts the client's numbers
@@ -85,7 +93,7 @@ async function route(req, env, dev, url) {
 
   // ── me ──
   if (M === "GET" && p === "/me/channels") {
-    const rows = (await env.DB.prepare(`SELECT c.id, c.name, c.created_at, m.id AS mid, m.role, m.display_name FROM members m JOIN channels c ON c.id = m.channel_id
+    const rows = (await env.DB.prepare(`SELECT c.id, c.name, c.context, c.created_at, m.id AS mid, m.role, m.display_name FROM members m JOIN channels c ON c.id = m.channel_id
       WHERE m.device_id = ? AND m.removed_at IS NULL ORDER BY c.name`).bind(dev.id).all()).results || [];
     const channels = await Promise.all(rows.map((r) => channelSummary(env, r, { id: r.mid, role: r.role, display_name: r.display_name })));
     return json({ channels });
@@ -142,11 +150,36 @@ async function route(req, env, dev, url) {
     if (!ch) return fail("This channel is gone", 404);
 
     if (M === "PATCH" && seg.length === 2) {
-      if (!manages(m)) return fail("Only the owner and co-owners can rename the channel", 403);
-      const name = clip((await body(req)).name, LIMIT.name);
-      if (!name) return fail("A name is needed");
-      await env.DB.prepare("UPDATE channels SET name = ? WHERE id = ?").bind(name, chId).run();
+      if (!manages(m)) return fail("Only the owner and co-owners can change the channel", 403);
+      const b = await body(req), sets = [], args = [];
+      if (b.name !== undefined) { const name = clip(b.name, LIMIT.name); if (!name) return fail("A name is needed"); sets.push("name = ?"); args.push(name); }
+      if (b.context !== undefined) { sets.push("context = ?"); args.push(clip(b.context, LIMIT.context)); }
+      if (!sets.length) return fail("Nothing to change");
+      await env.DB.prepare(`UPDATE channels SET ${sets.join(", ")} WHERE id = ?`).bind(...args, chId).run();
       return json({ ok: true });
+    }
+    // Everything the AI needs to grill an idea in this channel: its context and the other ideas in it, newest first
+    if (M === "GET" && seg[2] === "brief") {
+      const limit = Math.min(100, Math.max(0, parseInt(url.searchParams.get("limit") || "40", 10) || 0));
+      const chars = Math.min(2000, Math.max(100, parseInt(url.searchParams.get("chars") || "500", 10) || 500));
+      const exclude = url.searchParams.get("exclude") || "";
+      const rows = limit ? ((await env.DB.prepare(`SELECT i.id, i.updated_at, i.current_version, v.title, v.body, a.display_name AS author, g.items
+          FROM ideas i JOIN versions v ON v.idea_id = i.id AND v.version = i.current_version JOIN members a ON a.id = i.author_id
+          LEFT JOIN grill_cards g ON g.idea_id = i.id AND g.version = i.current_version
+          WHERE i.channel_id = ?1 AND i.id != ?2 ORDER BY i.updated_at DESC LIMIT ?3`).bind(chId, exclude, limit).all()).results || []) : [];
+      const total = await env.DB.prepare("SELECT COUNT(*) AS n FROM ideas WHERE channel_id = ? AND id != ?").bind(chId, exclude).first();
+      return json({
+        channel: { id: chId, name: ch.name, context: ch.context || "" },
+        total: total.n,
+        ideas: rows.map((r) => {
+          let items = []; try { items = JSON.parse(r.items || "[]"); } catch (e) {}
+          const body = String(r.body || "");
+          return { id: r.id, title: r.title, author: r.author, version: r.current_version, updatedAt: r.updated_at,
+            body: body.length > chars ? body.slice(0, chars - 1).trimEnd() + "…" : body,
+            settled: items.filter((x) => x.src !== "open").slice(0, 8).map((x) => ({ q: clip(x.q, 200), a: clip(x.a, 240) })),
+            open: items.filter((x) => x.src === "open").slice(0, 6).map((x) => clip(x.q, 200)) };
+        }),
+      });
     }
     if (M === "GET" && seg[2] === "ideas") {
       const limit = Math.min(200, Math.max(1, parseInt(url.searchParams.get("limit") || "50", 10) || 50));
@@ -180,7 +213,7 @@ async function route(req, env, dev, url) {
       const rows = (await env.DB.prepare("SELECT id, display_name, role, joined_at FROM members WHERE channel_id = ? AND removed_at IS NULL ORDER BY CASE role WHEN 'owner' THEN 0 WHEN 'coowner' THEN 1 ELSE 2 END, joined_at").bind(chId).all()).results || [];
       const invites = manages(m) ? ((await env.DB.prepare(`SELECT substr(i.token_hash, 1, 16) AS id, i.created_at, c.display_name AS by FROM invites i JOIN members c ON c.id = i.created_by
         WHERE i.channel_id = ? AND i.used_at IS NULL AND i.revoked_at IS NULL ORDER BY i.created_at DESC`).bind(chId).all()).results || []) : [];
-      return json({ channel: { id: chId, name: ch.name, myRole: m.role, memberId: m.id },
+      return json({ channel: { id: chId, name: ch.name, context: ch.context || "", myRole: m.role, memberId: m.id },
         members: rows.map((r) => ({ id: r.id, displayName: r.display_name, role: r.role, joinedAt: r.joined_at, you: r.id === m.id })),
         invites: invites.map((r) => ({ id: r.id, createdBy: r.by, createdAt: r.created_at })) });
     }
@@ -313,6 +346,8 @@ export default {
   async fetch(req, env) {
     const url = new URL(req.url), p = url.pathname;
     try {
+      if (!migrated) migrated = migrate(env);
+      await migrated;
       if (req.method === "GET" && p === "/health") return json({ ok: true, version: VERSION });
       if (req.method === "GET" && /^\/i\/[A-Za-z0-9_-]{16,}$/.test(p)) return linkPage(env, "invite", p.slice(3));
       if (req.method === "GET" && /^\/c\/[A-Za-z0-9_-]{16,}$/.test(p)) return linkPage(env, "create", p.slice(3));

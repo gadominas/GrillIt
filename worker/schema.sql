@@ -18,7 +18,8 @@ CREATE TABLE IF NOT EXISTS creator_codes (
 CREATE TABLE IF NOT EXISTS channels (
   id TEXT PRIMARY KEY,
   name TEXT NOT NULL,
-  created_at INTEGER NOT NULL
+  created_at INTEGER NOT NULL,
+  context TEXT NOT NULL DEFAULT ''   -- what the channel is for, set by its owners; sent to the AI with every grill (1.1.0)
 );
 CREATE TABLE IF NOT EXISTS members (
   id TEXT PRIMARY KEY,
