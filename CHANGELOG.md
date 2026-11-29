@@ -2,6 +2,17 @@
 
 All notable changes to GrillIt. Generated from `releases.json`; edit that file, not this one.
 
+## 1.5.0 (2026-11-29): Answer a challenge with a grill
+
+- 🔥 **Grill this, on a comment**: On your own idea, tap Grill this under a teammate's comment: a short grill about that challenge alone.
+- 💬 **A grilled answer, under the comment**: The AI drafts your answer from your decisions; you edit it and post it, with its grill card one tap away.
+- 🧠 **Regrills know what's answered**: The next regrill sees which comments you already answered, and doesn't ask them again.
+
+**Changes**
+
+- Settings › Grilling: questions when grilling a comment, at most 6
+- Needs the 1.2.0 server (re-run worker/deploy.sh); with an older one, GrillIt says so before any AI call
+
 ## 1.4.0 (2026-11-29): See what changed
 
 - 🟩 **Changes between versions**: Tap from version to version: words added in green, removed ones struck through, and a renamed title.

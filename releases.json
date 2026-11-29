@@ -4,6 +4,32 @@
   "script": "GrillIt.js",
   "releases": [
     {
+      "version": "1.5.0",
+      "date": "2026-11-29",
+      "title": "Answer a challenge with a grill",
+      "highlights": [
+        {
+          "icon": "🔥",
+          "title": "Grill this, on a comment",
+          "text": "On your own idea, tap Grill this under a teammate's comment: a short grill about that challenge alone."
+        },
+        {
+          "icon": "💬",
+          "title": "A grilled answer, under the comment",
+          "text": "The AI drafts your answer from your decisions; you edit it and post it, with its grill card one tap away."
+        },
+        {
+          "icon": "🧠",
+          "title": "Regrills know what's answered",
+          "text": "The next regrill sees which comments you already answered, and doesn't ask them again."
+        }
+      ],
+      "changes": [
+        "Settings › Grilling: questions when grilling a comment, at most 6",
+        "Needs the 1.2.0 server (re-run worker/deploy.sh); with an older one, GrillIt says so before any AI call"
+      ]
+    },
+    {
       "version": "1.4.0",
       "date": "2026-11-29",
       "title": "See what changed",
