@@ -41,6 +41,9 @@ const IDEAS = [
                item('Measure', 'How will you know it worked?', 'own', 'Median pipeline time for the three pilots drops by at least a third.')] },
     ],
     comments: [{ by: 'jonas', v: 1, at: -50 * H, body: 'What happens when the cache is poisoned by a bad build?' },
+               { by: 'maya', v: 1, at: -46 * H, reply: 0, body: 'Good catch, Jonas: entries are keyed by commit and lockfile hash, so a poisoned entry can only affect the run that made it. Any pipeline can also skip the cache with one flag while we look.',
+                 card: [item('Risk', 'Can a bad entry reach another team\'s run?', 'own', 'No: entries are keyed by commit and lockfile hash.', '', 'Jonas'),
+                        item('Risk', 'How does a team get out of trouble fast?', 'accepted', 'One flag in the pipeline file skips the cache for that run.', '', 'Jonas')] },
                { by: 'priya', v: 1, at: -30 * H, body: 'Could we start with the three slowest pipelines and see?' },
                { by: 'sam', v: 2, at: -80 * 60e3, body: 'Our release builds would drop by half with this. Count us in for the pilot.' }] },
   { id: 'idea-tokens', ch: 'platform', author: 'jonas', created: -26 * H, votes: { maya: 1, alex: 1, lina: 1 },
@@ -111,7 +114,10 @@ function seed(NOW) {
       run('INSERT INTO grill_cards (idea_id, version, items, n_own, n_accepted, n_open, provider, model, summary) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)',
         i.id, k + 1, JSON.stringify(v.card), n('own'), n('accepted'), n('open'), 'Claude', 'claude-haiku-5-5', '');
     });
-    i.comments.forEach((c, k) => run('INSERT INTO comments (id, idea_id, version, member_id, body, created_at) VALUES (?, ?, ?, ?, ?, ?)', `c-${i.id}-${k}`, i.id, c.v, mid(i.ch, c.by), c.body, NOW + c.at));
+    i.comments.forEach((c, k) => {   // a reply answers comment number c.reply; a grilled answer carries its card
+      const card = c.card ? JSON.stringify({ items: c.card, counts: { own: c.card.filter((x) => x.src === 'own').length, accepted: c.card.filter((x) => x.src === 'accepted').length, open: c.card.filter((x) => x.src === 'open').length }, provider: 'Claude', model: 'claude-haiku-5-5', summary: '' }) : null;
+      run('INSERT INTO comments (id, idea_id, version, member_id, body, created_at, parent_id, card) VALUES (?, ?, ?, ?, ?, ?, ?, ?)', `c-${i.id}-${k}`, i.id, c.v, mid(i.ch, c.by), c.body, NOW + c.at, c.reply != null ? `c-${i.id}-${c.reply}` : null, card);
+    });
     for (const [who, v] of Object.entries(i.votes)) run('INSERT INTO votes (idea_id, member_id, value) VALUES (?, ?, ?)', i.id, mid(i.ch, who), v);
   }
   return sql;
