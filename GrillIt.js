@@ -23,7 +23,7 @@
  */
 
 // This build's version. When releasing, bump it and add a matching entry to releases.json.
-const VERSION = '1.2.0';
+const VERSION = '1.3.0';
 const APP_ID = 'grillit';   // unique per app, never changes
 const REPO_RAW = 'https://raw.githubusercontent.com/gadominas/GrillIt/main/';
 const SCRIPT_FILE = 'GrillIt.js';   // the script's file name in the repository
@@ -162,16 +162,18 @@ const kcGet = k => Keychain.contains(k) ? Keychain.get(k) : null;   // never rea
 const loadIssues = [];    // files that didn't arrive (iCloud too slow, or unreadable): never written this run
 const loadRepaired = [];  // files that arrived damaged: kept aside as <name>.broken-<time>.json, then started fresh
 async function load(n, def, waitMs = 10000) {
-  const p = P(n);
-  if (!fm.fileExists(p)) return def;
+  const p = P(n), t0 = Date.now();
+  if (!fm.fileExists(p)) { if (n !== "settings") startLog(`${n}.json: none yet`); return def; }
   let txt;
   try {
     if (fm.isFileStoredIniCloud(p) && !fm.isFileDownloaded(p)) {
+      startLog(`${n}.json: waiting for iCloud to deliver it (at most ${waitMs / 1000} s)`);
       // iCloud can take a long time (or forever, offline): never let start-up hang on it
       await Promise.race([fm.downloadFileFromiCloud(p), new Promise(r => Timer.schedule(waitMs, false, r))]);
       if (!fm.isFileDownloaded(p)) { loadIssues.push(n); startLog(`iCloud didn't deliver ${n}.json in ${waitMs / 1000} s`); return def; }
     }
     txt = fm.readString(p);
+    if (n !== "settings") startLog(`${n}.json: ${(txt.length / 1024).toFixed(1)} KB read in ${((Date.now() - t0) / 1000).toFixed(1)} s`);
   } catch (e) { loadIssues.push(n); startLog(`Couldn't read ${n}.json: ${e}`); return def; }   // not read: never saved over
   try { return JSON.parse(txt); }
   catch (e) { keepBroken(fm, p, n, txt); return def; }
@@ -195,12 +197,15 @@ const write = (n, v) => {
 
 // A short start-up log on the phone (local, not iCloud), shown in Settings › Updates › Start-up log.
 const LOG_PATH = FileManager.local().joinPath(FileManager.local().documentsDirectory(), "grillit-startup.log");
+let logHook = null;   // set once the page is on screen: each line also appears live in its "What's happening" console
 function startLog(msg) {
+  const line = new Date().toISOString().slice(11, 19) + "  " + msg;
   try {
-    const lfm = FileManager.local(), line = new Date().toISOString().slice(11, 19) + "  " + msg;
-    const old = lfm.fileExists(LOG_PATH) ? lfm.readString(LOG_PATH).split("\n").slice(-60) : [];
+    const lfm = FileManager.local();
+    const old = lfm.fileExists(LOG_PATH) ? lfm.readString(LOG_PATH).split("\n").slice(-300) : [];
     lfm.writeString(LOG_PATH, old.concat(line).join("\n"));
   } catch (e) {}
+  try { if (logHook) logHook(line); } catch (e) {}
 }
 
 // What the server last said (shown at once on the next start, and offline), unfinished grills, and AI token usage
@@ -208,9 +213,9 @@ function startLog(msg) {
 let cache = { channels: [], feeds: {}, ideas: {}, at: 0 }, drafts = {}, dataLoaded = false;
 async function loadData() {
   loadIssues.length = 0;   // loadRepaired is kept, so a damaged settings.json (read before this) still gets its toast
-  cache = Object.assign({ channels: [], feeds: {}, ideas: {}, at: 0 }, await load("cache", {}));
-  drafts = await load("drafts", {});
-  usage = await load("usage", usage);
+  const [c, d, u] = await Promise.all([load("cache", {}), load("drafts", {}), load("usage", usage)]);   // side by side: at most one iCloud wait, not three
+  cache = Object.assign({ channels: [], feeds: {}, ideas: {}, at: 0 }, c);
+  drafts = d; usage = u;
   dataLoaded = loadIssues.length === 0;   // anything missing: show what we have, save nothing over it
 }
 const settings = Object.assign(
@@ -291,6 +296,7 @@ function forgetDevice() {
 
 // ---- server data, cached for the next start and for offline ----
 const chById = id => cache.channels.find(c => c.id === id);
+const loadErrors = { feed: {}, idea: {} };   // what couldn't be loaded, by channel and idea: the page shows it with Try again
 async function refreshChannels() {
   const r = await apiCall("GET", "/me/channels");
   cache.channels = r.channels || [];
@@ -299,14 +305,18 @@ async function refreshChannels() {
   return cache.channels;
 }
 async function refreshFeed(ch) {
-  const r = await apiCall("GET", `/channels/${encodeURIComponent(ch)}/ideas?limit=${cfg("feedPageSize")}`);
+  let r;
+  try { r = await apiCall("GET", `/channels/${encodeURIComponent(ch)}/ideas?limit=${cfg("feedPageSize")}`); delete loadErrors.feed[ch]; }
+  catch (e) { loadErrors.feed[ch] = errText(e); throw e; }
   cache.feeds[ch] = { ideas: r.ideas || [], at: Date.now() };
   const c = chById(ch);
   if (c && r.channel) Object.assign(c, r.channel);
   return cache.feeds[ch];
 }
 async function refreshIdea(id) {
-  const r = await apiCall("GET", `/ideas/${encodeURIComponent(id)}`);
+  let r;
+  try { r = await apiCall("GET", `/ideas/${encodeURIComponent(id)}`); delete loadErrors.idea[id]; }
+  catch (e) { loadErrors.idea[id] = errText(e); throw e; }
   cache.ideas[id] = Object.assign(r.idea || {}, { seen: Date.now() });
   return cache.ideas[id];
 }
@@ -547,7 +557,9 @@ async function grillStep(d) {
   d.state = "thinking"; d.error = ""; d.updatedAt = Date.now(); saveAll(); push();
   try {
     await loadBrief(d);
+    const ta = Date.now(); startLog(`AI: asking ${PROVIDERS[settings.aiProvider]} (${modelFor(settings.aiProvider)}) for question ${d.items.length + 1} of "${clip(d.title, 40)}"`);
     const txt = await aiCall(GRILL_SYSTEM + CHANNEL_RULES + (d.prev ? REGRILL_RULES : ""), grillPrompt(d), 900, d.prev ? "regrill" : "grill");
+    startLog(`AI: answered in ${((Date.now() - ta) / 1000).toFixed(1)} s`);
     const j = parseJSON(txt);
     d.provider = settings.aiProvider; d.model = modelFor(settings.aiProvider);
     if (j.done || !j.question) {
@@ -559,6 +571,7 @@ async function grillStep(d) {
     d.state = "asking";
   } catch (e) {
     d.state = "error"; d.error = String(e.message || e).slice(0, 160);
+    startLog("AI: the question didn't come: " + d.error);
   }
   grillBusy[d.id] = false;
   d.updatedAt = Date.now(); saveAll(); push();
@@ -712,7 +725,7 @@ function draftForClient(d) {
 }
 function clientState() {
   return {
-    channels: cache.channels.map(c => Object.assign({}, c, { unread: unreadOf(c) })), prevSeen, contextMax: CONTEXT_MAX,
+    channels: cache.channels.map(c => Object.assign({}, c, { unread: unreadOf(c) })), prevSeen, loadErrors, contextMax: CONTEXT_MAX,
     feeds: cache.feeds, ideas: cache.ideas, cacheAt: cache.at,
     drafts: Object.values(drafts).sort((a, b) => b.updatedAt - a.updatedAt).map(draftForClient),
     server: { ready: serverReady(), url: serverUrl(), device: (deviceId() || "").slice(0, 8), registered: !!deviceSecret() },
@@ -785,9 +798,14 @@ async function handle(m) {
     }
     case "startlog": {
       let txt = "";
-      try { txt = FileManager.local().readString(LOG_PATH).split("\n").slice(-40).join("\n"); } catch (e) {}
+      try { txt = FileManager.local().readString(LOG_PATH).split("\n").slice(-300).join("\n"); } catch (e) {}
       return call("__done", m.req, true, txt);
     }
+    case "reboot":   // the start-up screen's Try again: hand the data over again if it never arrived
+      startLog("Try again on the start-up screen");
+      if (boot.done) return push();
+      if (!boot.running) return bootApp(boot.isClosed).catch(e => startLog("start-up failed again: " + (e.message || e)));
+      return startLog("start-up is still running; waiting for it");
     case "update-check": {
       const u = await checkForUpdate(true);
       await call("__done", m.req, true, u ? `Version ${u.latest} is available` : `You're on the latest version (${VERSION})`);
@@ -1032,7 +1050,7 @@ function clientApp() {
   if (S.settings.channel && S.channels.some(c => c.id === S.settings.channel)) nav = { screen: "feed", ch: S.settings.channel };
   const form = {};            // what's typed, by element id: kept across re-renders
   const ideaVer = {};         // version shown per idea
-  let newOpen = false, answerOpen = false, armed = null, members = {}, chOpen = null, ctxOpen = false;
+  let newOpen = false, answerOpen = false, armed = null, members = {}, chOpen = null;
   const ctxCount = t => `${String(t).length.toLocaleString()} of ${(S.contextMax || 8000).toLocaleString()} characters`;
   const growCtx = () => { const x = $("#ctx"); if (x) { x.style.height = "auto"; x.style.height = Math.min(innerHeight * 0.6, Math.max(220, x.scrollHeight + 2)) + "px"; } };
   const $ = s => document.querySelector(s);
@@ -1047,6 +1065,31 @@ function clientApp() {
     return new Date(ts).toLocaleDateString(undefined, { month: "short", day: "numeric" });
   }
   const chOf = id => S.channels.find(c => c.id === id);
+  // Loading: an animation; after 8 s (pure CSS) Try again and the log; a failure shows at once, with its reason.
+  function loaderHTML(label, retry, err) {
+    return `<div class="loading ${err ? "stuck" : ""}" role="status"><div class="embers" aria-hidden="true"><i></i><i></i><i></i></div><b class="ld-t">${err ? "Couldn't load this" : esc(label)}</b>
+      <div class="slow"><p class="ld-m">${err ? esc(err) : "This is taking longer than usual."}</p><div class="ld-acts">${retry ? `<button class="sm primary" ${retry}>Try again</button>` : ""}<button class="sm" data-act="log-open">Show what's happening</button></div></div></div>`;
+  }
+  // What's happening: the live log, with the earlier lines from the phone's start-up log, and Copy
+  let logOpen = false, logHistory = "";
+  function logText() { const now = window.__logs.join("\n"); return logHistory ? logHistory + (logHistory.indexOf(now) < 0 && now ? "\n" + now : "") : now; }
+  function renderLog() {
+    const el = $("#logsheet");
+    el.classList.toggle("open", logOpen); lockBody();
+    if (!logOpen) return;
+    el.innerHTML = `<div class="sh-head"><h2>What's happening</h2><button class="link" data-act="log-close">Done</button></div><div class="sh-body">
+      <p class="hint">Everything GrillIt does as it starts and loads: files, server requests and AI calls, newest last. No keys or secrets are in it.</p>
+      <pre class="console" id="logpre">${esc(logText() || "Nothing logged yet.")}</pre>
+      <div class="acts-row"><button class="primary" data-act="log-copy">Copy log</button><span class="hint">Paste it into a message to whoever helps you.</span></div></div>`;
+    const pre = $("#logpre"); pre.scrollTop = pre.scrollHeight;
+  }
+  window.__onLog = () => { if (!logOpen) return; const pre = $("#logpre"); if (!pre) return; const end = pre.scrollTop + pre.clientHeight >= pre.scrollHeight - 30; pre.textContent = logText(); if (end) pre.scrollTop = pre.scrollHeight; };
+  // Always portrait (the <head> script): sideways, the body is the page's scroller and touches arrive turned
+  const rot = () => document.documentElement.getAttribute("data-rot") || "";
+  const scroller = () => rot() ? document.body : (document.scrollingElement || document.documentElement);
+  const toTop = () => { scroller().scrollTop = 0; if (!rot()) window.scrollTo(0, 0); };
+  window.__scrollTop = () => scroller().scrollTop;
+  window.__touchPoint = t => rot() === "90" ? { x: innerHeight - t.clientY, y: t.clientX } : rot() === "-90" ? { x: t.clientY, y: innerWidth - t.clientX } : { x: t.clientX, y: t.clientY };
   const ROLE = { owner: "Owner", coowner: "Co-owner", member: "Member" };
   const canManage = c => c && (c.role === "owner" || c.role === "coowner");
   function armOnce(key, after) {   // destructive actions take two taps, with a ~3.5 s Confirm state
@@ -1133,8 +1176,7 @@ function clientApp() {
         ? `<div class="srow"><div class="grow"><b>Updates</b><small class="muted">You have GrillIt ${esc(S.version)}. New versions come through the App Store (or TestFlight).</small></div></div>`
         : `<div class="srow"><div class="grow"><b>Offer new versions</b><small class="muted">You have GrillIt ${esc(S.version)}. “Later” waits two days.</small></div><button class="switch ${S.settings.checkUpdates ? "on" : ""}" data-act="toggle" data-v="checkUpdates" aria-label="Offer new versions"></button></div>
       <div class="srow"><div class="grow"><b>Check for updates now</b><small id="updmsg" class="muted" aria-live="polite"></small></div><button class="sm" data-act="updcheck">Check</button></div>`}
-      <div class="srow"><div class="grow"><b>Start-up log</b><small class="muted">What happened the last times GrillIt opened</small></div><button class="sm" data-act="startlog">Show</button></div>
-      <pre id="startlog" class="startlog" hidden></pre>
+      <div class="srow"><div class="grow"><b>What's happening</b><small class="muted">The live log: start-up, files, server and AI, with Copy</small></div><button class="sm" data-act="log-open">Show</button></div>
       <h3 class="sec">AI</h3>
       <div class="srow"><div class="grow"><b>Keys, models and token usage</b><small class="muted">${S.settings.hasKey ? `${PN[S.ai.provider]} — ${esc(S.ai.model[S.ai.provider])}${S.ai.usage.p[S.ai.provider] ? " — " + fmtN(S.ai.usage.p[S.ai.provider].in + S.ai.usage.p[S.ai.provider].out) + " tokens used" : ""}` : "Add a Claude or OpenAI key to grill and post ideas"}</small></div>
         <button class="sm ${S.settings.hasKey ? "" : "primary"}" data-act="aiopen">AI settings</button></div>
@@ -1252,7 +1294,8 @@ function clientApp() {
     document.body.appendChild(ptr);
     var icon = ptr.querySelector('.ptri'), label = ptr.querySelector('.ptrt');
     var y0 = null, x0 = 0, dist = 0, armed = false, busy = false, timer = null;
-    function atTop() { return (window.scrollY || document.documentElement.scrollTop || 0) <= 0; }
+    function atTop() { return (window.__scrollTop ? window.__scrollTop() : (window.scrollY || document.documentElement.scrollTop || 0)) <= 0; }
+    var pt = function (t) { return window.__touchPoint ? window.__touchPoint(t) : { x: t.clientX, y: t.clientY }; };   // portrait lock: touches turned with the page
     function reset() {
       y0 = null; dist = 0; armed = false; busy = false; clearTimeout(timer);
       ptr.className = ''; ptr.style.transform = ''; ptr.style.opacity = 0; icon.style.transform = ''; icon.textContent = '↓'; label.textContent = 'Pull to refresh';
@@ -1260,11 +1303,11 @@ function clientApp() {
     function done() { if (busy) reset(); }
     document.addEventListener('touchstart', function (e) {
       if (busy || !atTop() || !o.canStart() || (e.target.closest && e.target.closest(o.skip || 'input,textarea,select,[contenteditable]'))) { y0 = null; return; }
-      y0 = e.touches[0].clientY; x0 = e.touches[0].clientX; dist = 0;
+      var p0 = pt(e.touches[0]); y0 = p0.y; x0 = p0.x; dist = 0;
     }, { passive: true });
     document.addEventListener('touchmove', function (e) {
       if (y0 == null) return;
-      var dy = e.touches[0].clientY - y0, dx = Math.abs(e.touches[0].clientX - x0);
+      var p1 = pt(e.touches[0]), dy = p1.y - y0, dx = Math.abs(p1.x - x0);
       if (!atTop() || dy <= 0 || dx > dy) { reset(); return; }   // scrolled, pushed back up, or a sideways swipe
       dist = Math.min(MAX, dy * 0.6);
       var p = Math.min(1, dist / TH);
@@ -1359,7 +1402,7 @@ function clientApp() {
     S = st;
     aiLoading.clear();
     if (nav.screen === "feed" && !chOf(nav.ch)) nav = { screen: "channels" };
-    render(); renderAI(); renderCfg(); renderCh(); if (ctxEdit && document.activeElement && document.activeElement.id !== "ctx") renderCtx();
+    render(); renderAI(); renderCfg(); renderCh(); renderCtxView(); if (ctxEdit && document.activeElement && document.activeElement.id !== "ctx") renderCtx();
   };
   window.onNav = n => {
     nav = n || { screen: "channels" };
@@ -1367,7 +1410,7 @@ function clientApp() {
     if (nav.screen === "grill") { delete form.rt; delete form.rb; delete form.ga; }
     if (nav.screen === "idea") delete ideaVer[nav.idea];
     newOpen = false; answerOpen = false; armed = null;
-    render(); window.scrollTo(0, 0);
+    render(); toTop();
   };
   window.onMembers = (ch, data) => { members[ch] = data; renderCh(); };
   // ── update pitch (app-blueprints · in-app-updates) ──
@@ -1409,11 +1452,12 @@ function clientApp() {
     const t = $("#toast"); t.textContent = msg; t.classList.add("on");
     clearTimeout(window.__tt); window.__tt = setTimeout(() => t.classList.remove("on"), 3200);
   };
-  const lockBody = () => document.body.classList.toggle("locked", aiOpen || cfgOpen || !!chOpen || !!ctxEdit);
+  const lockBody = () => document.body.classList.toggle("locked", aiOpen || cfgOpen || !!chOpen || !!ctxEdit || !!ctxView || logOpen);
 
   // ---- icons ----
   const BACK = `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg>`;
   const PEOPLE = `<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="9" cy="8" r="3.2"/><path d="M3.5 19c.6-3.2 2.8-5 5.5-5s4.9 1.8 5.5 5"/><circle cx="17" cy="9" r="2.4"/><path d="M15.5 14.2c2.4.1 4.2 1.6 4.8 4.3"/></svg>`;
+  const CTX_ICO = `<svg class="ctx-ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 3.5h8.5L19 8v12.5H6z"/><path d="M14.5 3.5V8H19M9 12h7M9 15.5h7M9 19h4"/></svg>`;
   const UP = `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5l7 8H5z"/></svg>`, DOWN = `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 19l7-8H5z"/></svg>`;
 
   // ---- text helpers ----
@@ -1466,13 +1510,13 @@ function clientApp() {
       <p class="hint center">Invite links work once, for one person. Creator codes come from whoever runs your server.</p>`;
   }
   function feedHTML() {
-    const c = chOf(nav.ch); if (!c) return `<div class="booting"><span class="busy-dot"></span>Loading…</div>`;
+    const c = chOf(nav.ch); if (!c) return loaderHTML("Loading the channel…", `data-act="back" data-v="channels"`);
     const f = S.feeds[nav.ch], drafts = S.drafts.filter(d => d.ch === nav.ch);
     const seen = (S.prevSeen || {})[nav.ch] || 0;
     const ctx = (c.context || "").trim();
     const head = `<div class="chhead"><h2>${esc(c.name)}</h2><small class="muted">${ROLE[c.role] || "Member"} · ${c.memberCount || 1} member${c.memberCount === 1 ? "" : "s"}</small>
-      ${ctx ? `<div class="ctx ${ctxOpen ? "open" : ""}"><div class="ctx-h"><b>What this channel is for</b>${canManage(c) ? `<button class="link small" data-act="ctx-edit">Edit</button>` : ""}</div><p>${esc(ctx).replace(/\n/g, "<br>")}</p><button class="link small" data-act="ctx-more" hidden>${ctxOpen ? "Less" : "More"}</button></div>`
-        : canManage(c) ? `<button class="ctx-add" data-act="ctx-edit">Say what this channel is for: the AI holds every idea to it</button>` : ""}</div>`;
+      ${ctx ? `<button class="ctx-chip" data-act="ctx-view" aria-label="Read what this channel is for">${CTX_ICO}<span>What this channel is for</span><i aria-hidden="true">›</i></button>`
+        : canManage(c) ? `<button class="ctx-add" data-act="ctx-edit">${CTX_ICO}<span>Say what this channel is for: the AI holds every idea to it</span></button>` : ""}</div>`;
     const newBtn = S.settings.hasKey
       ? (newOpen ? "" : `<button class="primary block" data-act="new">🔥 New idea</button>`)
       : `<div class="nokey"><b>Posting needs an AI key</b><p>Every idea is grilled before it's posted, with your own Claude or OpenAI key. You can read, comment and vote without one.</p><button class="sm primary" data-act="aiopen">AI settings</button></div>`;
@@ -1484,7 +1528,7 @@ function clientApp() {
     const draftCards = drafts.map(d => `<div class="draft"><div class="grow"><b>${esc(d.title)}</b><small class="muted">${d.ideaId ? `Regrill to version ${d.version}` : "Draft"} · ${d.items.length} answered · ${rel(d.updatedAt)}</small></div>
         <button class="sm primary" data-act="grill-resume" data-v="${esc(d.id)}">Continue</button><button class="sm danger ${armed === "dd" + d.id ? "armed" : ""}" data-act="grill-discard" data-v="${esc(d.id)}">${armed === "dd" + d.id ? "Confirm" : "Discard"}</button></div>`).join("");
     const ideas = f ? f.ideas : null;
-    const list = ideas == null ? `<div class="booting"><span class="busy-dot"></span>Loading ideas…</div>`
+    const list = ideas == null ? loaderHTML("Loading ideas…", `data-act="ch" data-v="${esc(nav.ch)}"`, (S.loadErrors.feed || {})[nav.ch])
       : !ideas.length ? `<div class="empty small"><h2>No ideas yet</h2><p>Be the first: write one down and get it grilled.</p></div>`
       : ideas.map(i => `<button class="icard ${i.updatedAt > seen && !i.mine ? "new" : ""}" data-act="idea" data-v="${esc(i.id)}">
           <b class="ic-t">${esc(i.title)}</b>
@@ -1495,7 +1539,7 @@ function clientApp() {
   }
   function ideaHTML() {
     const i = S.ideas[nav.idea];
-    if (!i) return `<div class="booting"><span class="busy-dot"></span>Loading the idea…</div>`;
+    if (!i) return loaderHTML("Loading the idea…", `data-act="idea" data-v="${esc(nav.idea)}"`, (S.loadErrors.idea || {})[nav.idea]);
     const vs = i.versions || [], vn = ideaVer[i.id] || (vs[0] && vs[0].version), v = vs.find(x => x.version === vn) || vs[0];
     if (!v) return `<div class="empty"><p>This idea has no versions.</p></div>`;
     const card = v.card || { items: [], counts: {} };
@@ -1564,10 +1608,21 @@ function clientApp() {
     const focus = document.activeElement && document.activeElement.id, sel = focus && document.activeElement.selectionStart;
     el.innerHTML = nav.screen === "feed" ? feedHTML() : nav.screen === "idea" ? ideaHTML() : nav.screen === "grill" ? grillHTML() : channelsHTML();
     if (focus) { const f = document.getElementById(focus); if (f) { f.focus(); try { f.setSelectionRange(sel, sel); } catch (e) {} } }
-    const cx = el.querySelector(".ctx"); if (cx) { const p = cx.querySelector("p"), b = cx.querySelector("[data-act=ctx-more]"); if (b) b.hidden = !ctxOpen && p.scrollHeight <= p.clientHeight + 1; }   // "More" only when the context is clipped
   }
 
-  // ---- what the channel is for: its own sheet, opened from the channel page and from the channel's settings ----
+  // ---- what the channel is for: read in its own sheet (it can be long), edited in another ----
+  let ctxView = null;
+  function renderCtxView() {
+    const el = $("#ctxview");
+    el.classList.toggle("open", !!ctxView); lockBody();
+    if (!ctxView) return;
+    const c = chOf(ctxView) || {}, t = (c.context || "").trim();
+    el.innerHTML = `<div class="sh-head"><h2>What it's for</h2><button class="link" data-act="ctx-view-close">Done</button></div><div class="sh-body">
+      <p class="hint">${esc(c.name || "This channel")} · ${t.length.toLocaleString()} characters · every grill here sends it to the AI</p>
+      <div class="ctx-read">${t ? t.split(/\n{2,}/).map(p => `<p>${esc(p).replace(/\n/g, "<br>")}</p>`).join("") : `<p class="muted">No context yet.</p>`}</div>
+      ${canManage(c) ? `<div class="acts-row"><button class="primary" data-act="ctx-edit">Edit context</button></div>` : ""}</div>`;
+    el.scrollTop = 0;
+  }
   let ctxEdit = null;
   function renderCtx() {
     const el = $("#ctxsheet");
@@ -1590,7 +1645,7 @@ function clientApp() {
     el.classList.toggle("open", !!chOpen); lockBody();
     if (!chOpen) return;
     const c = chOf(chOpen) || {}, m = members[chOpen], mgr = canManage(c);
-    const rows = !m ? `<div class="booting"><span class="busy-dot"></span>Loading members…</div>` : m.error ? `<p class="err pad">${esc(m.error)}</p>`
+    const rows = !m ? loaderHTML("Loading members…", `data-act="chsettings"`) : m.error ? loaderHTML("", `data-act="chsettings"`, m.error)
       : (m.members || []).map(x => `<div class="srow"><div class="grow"><b>${esc(x.displayName)}${x.you ? " (you)" : ""}</b><small class="muted">${ROLE[x.role]} · joined ${rel(x.joinedAt)}</small></div>
         ${mgr && !x.you && x.role !== "owner" ? `<button class="sm" data-act="member-role" data-v="${esc(x.id)}" data-role="${x.role === "coowner" ? "member" : "coowner"}">${x.role === "coowner" ? "Make member" : "Make co-owner"}</button>
           <button class="sm danger ${armed === "rm" + x.id ? "armed" : ""}" data-act="member-remove" data-v="${esc(x.id)}">${armed === "rm" + x.id ? "Confirm" : "Remove"}</button>` : ""}</div>`).join("");
@@ -1600,7 +1655,7 @@ function clientApp() {
       ${mgr ? `<div class="acts-row"><button class="primary" data-act="ch-invite">Invite someone</button><button class="sm" data-act="ch-rename">Rename</button></div>
         <p class="hint">Each invite link works once, for one person. Send it any way you like; it opens GrillIt and joins this channel.</p>` : `<p class="hint">Only the owner and co-owners can invite people.</p>`}
       <h3 class="sec">What this channel is for</h3>
-      <p class="ctx-ro">${c.context ? esc(c.context).replace(/\n/g, "<br>") : mgr ? "Nothing yet. Say what it's for, and every grill here holds ideas to it." : "No context yet. Owners and co-owners can add one."}</p>
+      ${c.context ? `<button class="ctx-chip" data-act="ctx-view">${CTX_ICO}<span>Read it</span><i aria-hidden="true">›</i></button>` : `<p class="ctx-ro">${mgr ? "Nothing yet. Say what it's for, and every grill here holds ideas to it." : "No context yet. Owners and co-owners can add one."}</p>`}
       ${mgr ? `<div class="acts-row"><button class="sm ${c.context ? "" : "primary"}" data-act="ctx-edit">${c.context ? "Edit context" : "Add context"}</button></div>` : ""}
       <h3 class="sec">Members</h3>${rows}${invites}
       <h3 class="sec">Leave</h3>
@@ -1627,12 +1682,12 @@ function clientApp() {
     const d = nav.draft && S.drafts.find(x => x.id === nav.draft);
     switch (act) {
       // navigation
-      case "ch": nav = { screen: "feed", ch: v }; newOpen = false; send("channel", { ch: v }); render(); scrollTo(0, 0); break;
+      case "ch": nav = { screen: "feed", ch: v }; newOpen = false; send("channel", { ch: v }); render(); toTop(); break;
       case "back":
         if (v === "feed" && nav.ch) { nav = { screen: "feed", ch: nav.ch }; send("channel", { ch: nav.ch }); }
         else { nav = { screen: "channels" }; send("refresh", {}); }
-        answerOpen = false; render(); scrollTo(0, 0); break;
-      case "idea": nav = { screen: "idea", ch: nav.ch, idea: v }; delete form.cb; send("idea", { idea: v }); render(); scrollTo(0, 0); break;
+        answerOpen = false; render(); toTop(); break;
+      case "idea": nav = { screen: "idea", ch: nav.ch, idea: v }; delete form.cb; send("idea", { idea: v }); render(); toTop(); break;
       case "refresh": $("#top").classList.add("busy"); setTimeout(() => $("#top").classList.remove("busy"), 1200); send("refresh", { ch: nav.ch || "", idea: nav.screen === "idea" ? nav.idea : "" }); break;
       case "join": send("join", {}); break;
       case "create": send("create", {}); break;
@@ -1670,7 +1725,7 @@ function clientApp() {
         send("grill-post", { id: d.id, title, body }, (ok, res) => {
           if (!ok) { t.disabled = false; t.textContent = "Try again"; window.toast(res || "Not posted"); return; }
           delete form.rt; delete form.rb;
-          nav = res ? { screen: "idea", ch: d.ch, idea: res } : { screen: "feed", ch: d.ch }; render(); scrollTo(0, 0);
+          nav = res ? { screen: "idea", ch: d.ch, idea: res } : { screen: "feed", ch: d.ch }; render(); toTop();
         });
         break;
       }
@@ -1688,20 +1743,24 @@ function clientApp() {
       case "comment-del": if (armOnce("cd" + v, render)) send("comment-del", { idea: nav.idea, cid: v }); break;
       // channel sheet
       case "chsettings": chOpen = nav.ch; delete form.ctx; delete members[chOpen]; renderCh(); send("members", { ch: chOpen }); break;
-      case "ctx-edit": ctxEdit = chOpen || nav.ch; delete form.ctx; renderCtx(); setTimeout(() => { const x = $("#ctx"); if (x) { x.focus(); x.setSelectionRange(x.value.length, x.value.length); } }, 320); break;
+      case "ctx-edit": ctxEdit = ctxView || chOpen || nav.ch; delete form.ctx; renderCtx(); setTimeout(() => { const x = $("#ctx"); if (x) { x.focus(); x.setSelectionRange(x.value.length, x.value.length); } }, 320); break;
       case "ctx-close": ctxEdit = null; delete form.ctx; armed = null; renderCtx(); break;
       case "ctx-clear": if (armOnce("ctxclear", renderCtx)) { form.ctx = ""; const b = $('#ctxsheet [data-act="ctx-save"]'); if (b) b.click(); } break;
-      case "ctx-more": ctxOpen = !ctxOpen; render(); break;
+      case "ctx-view": ctxView = chOpen || nav.ch; renderCtxView(); break;
+      case "ctx-view-close": ctxView = null; renderCtxView(); break;
       case "ctx-save": {
         const ch = ctxEdit || chOpen, text = (form.ctx != null ? form.ctx : (chOf(ch) || {}).context || "").trim();
         t.disabled = true; t.textContent = "Saving…";
         send("ch-context", { ch, text }, ok => {
           t.disabled = false; t.textContent = "Save context";
-          if (ok) { delete form.ctx; ctxEdit = null; renderCtx(); render(); renderCh(); }
+          if (ok) { delete form.ctx; ctxEdit = null; renderCtx(); render(); renderCh(); renderCtxView(); }
         });
         break;
       }
       case "chclose": chOpen = null; armed = null; renderCh(); break;
+      case "log-open": logOpen = true; renderLog(); send("startlog", {}, (ok, txt) => { logHistory = txt || ""; window.__onLog(); const pre = $("#logpre"); if (pre) pre.scrollTop = pre.scrollHeight; }); break;
+      case "log-close": logOpen = false; renderLog(); break;
+      case "log-copy": send("copy", { text: logText() }); break;
       case "ch-invite": send("ch-invite", { ch: chOpen }); break;
       case "ch-rename": send("ch-rename", { ch: chOpen }); break;
       case "member-role": send("member-role", { ch: chOpen, mid: v, role: t.dataset.role }); break;
@@ -1714,12 +1773,6 @@ function clientApp() {
       case "upd-close": { const uo = document.getElementById("upd"); if (uo) uo.remove(); break; }
       case "bpabout": bpOpen = v; renderBp(); break;
       case "bpclose": bpOpen = null; renderBp(); break;
-      case "startlog": {
-        const pre = $("#startlog");
-        if (!pre.hidden) { pre.hidden = true; t.textContent = "Show"; break; }
-        send("startlog", {}, (ok, txt) => { pre.textContent = txt || "Nothing logged yet."; pre.hidden = false; t.textContent = "Hide"; });
-        break;
-      }
       case "updcheck": {
         const um = $("#updmsg"); t.disabled = true; um.textContent = "Checking…";
         send("update-check", {}, (ok, res) => { t.disabled = false; um.textContent = res || ""; if (/available/.test(res || "")) { cfgOpen = false; renderCfg(); } });
@@ -2120,11 +2173,16 @@ html[data-font=serif] .i-body{font-family:var(--serif)}
 .composer .send:active{transform:scale(.92)}
 .cmt-hint{margin:8px 6px 30px}
 #view>.list:first-child,#view>.empty:first-child{margin-top:18px}
-.ctx{margin-top:12px;padding:12px 14px;border-radius:14px;background:var(--sheet);border:1px solid var(--rule)}
-.ctx p{margin:0;color:var(--ink-2);font-size:calc(14.5px * var(--ts));line-height:1.5;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}
-.ctx.open p{display:block}
-.ctx .link{margin-top:4px}
-.ctx-add{display:block;width:100%;text-align:left;margin-top:12px;padding:11px 14px;border-radius:14px;border:1.5px dashed var(--rule);color:var(--signal);font-weight:600;font-size:calc(14px * var(--ts))}
+.ctx-chip,.ctx-add{display:flex;align-items:center;gap:10px;width:100%;text-align:left;margin-top:12px;padding:11px 14px;border-radius:14px;font-size:calc(14.5px * var(--ts))}
+.ctx-chip{background:var(--sheet);border:1px solid var(--rule);color:var(--ink);font-weight:600}
+.ctx-chip span{flex:1}
+.ctx-chip i{font-style:normal;color:var(--muted);font-size:calc(20px * var(--ts));line-height:1}
+.ctx-add{border:1.5px dashed var(--rule);color:var(--signal);font-weight:600}
+.ctx-ico{width:20px;height:20px;flex:none;fill:none;stroke:var(--signal);stroke-width:1.8;stroke-linejoin:round;stroke-linecap:round}
+#cfgsheet .ctx-chip,#chsheet .ctx-chip{margin:6px 0 0}
+#ctxview{z-index:11}
+.ctx-read{font-size:calc(16px * var(--ts));line-height:1.6;color:var(--ink);-webkit-user-select:text;user-select:text;margin:12px 0 8px}
+.ctx-read p{margin:0 0 12px}
 .ctx-in{margin:12px 0 4px;min-height:220px;line-height:1.5}
 #ctxsheet{z-index:12}
 .ctx-h{display:flex;align-items:baseline;justify-content:space-between;gap:10px;margin-bottom:4px}
@@ -2132,6 +2190,32 @@ html[data-font=serif] .i-body{font-family:var(--serif)}
 .ctx-meta{display:flex;justify-content:flex-end;font-size:calc(12.5px * var(--ts));color:var(--muted);margin:0 2px 4px}
 .ctx-ro{margin:0 0 6px;color:var(--ink-2);line-height:1.5}
 .knows{margin:8px 18px 0;color:var(--muted);font-size:calc(13px * var(--ts))}
+/* Always portrait: sideways, the page turns the other way and the body becomes its scroller (the <head> script sets data-rot) */
+html[data-rot]{overflow:hidden;height:100%}
+html[data-rot] body{position:fixed;top:0;left:0;width:100vh;height:100vw;overflow-x:hidden;overflow-y:auto;-webkit-overflow-scrolling:touch;transform-origin:0 0}
+html[data-rot="90"] body{transform:rotate(-90deg) translateX(-100%)}
+html[data-rot="-90"] body{transform:rotate(90deg) translateY(-100%)}
+html[data-rot="90"] #top,html[data-rot="90"] .sh-head{padding-top:calc(env(safe-area-inset-left) + 14px)}
+html[data-rot="-90"] #top,html[data-rot="-90"] .sh-head{padding-top:calc(env(safe-area-inset-right) + 14px)}
+/* Loading: three embers; after 8 s, Try again and the log (pure CSS, so it shows even if a script stalls) */
+.loading{display:flex;flex-direction:column;align-items:center;text-align:center;gap:12px;padding:64px 22px 40px;color:var(--ink-2)}
+.loading .ld-t{font-size:calc(15px * var(--ts));font-weight:600;color:var(--ink)}
+.embers{display:flex;gap:7px;height:30px;align-items:flex-end}
+.embers i{width:9px;border-radius:5px;background:var(--signal);animation:ember 1.1s ease-in-out infinite}
+.embers i:nth-child(1){background:#FBBF24}.embers i:nth-child(2){background:#FB923C;animation-delay:.15s}.embers i:nth-child(3){background:#F97316;animation-delay:.3s}
+@keyframes ember{0%,100%{height:8px;opacity:.55}50%{height:30px;opacity:1}}
+.loading .slow{visibility:hidden;opacity:0;animation:ldSlow .35s ease 8s forwards}
+.loading.stuck .slow{visibility:visible;opacity:1;animation:none}
+.loading.stuck .embers i{animation-play-state:paused;opacity:.4}
+@keyframes ldSlow{to{visibility:visible;opacity:1}}
+.ld-m{margin:0 0 12px;color:var(--muted);font-size:calc(14px * var(--ts));max-width:30em}
+.ld-acts{display:flex;flex-wrap:wrap;gap:8px;justify-content:center}
+.ld-log{width:100%;max-width:560px;margin-top:6px;text-align:left}
+.ld-log pre,.console{white-space:pre-wrap;word-break:break-word;font:12px/1.5 ui-monospace,"SF Mono",Menlo,monospace;background:#0B0E12;color:#D7DEE7;border-radius:12px;padding:12px 14px;max-height:46vh;overflow:auto;-webkit-user-select:text;user-select:text}
+.ld-log .sm{margin-top:8px}
+.console{max-height:62vh;margin:12px 0 4px}
+#logsheet{z-index:16}
+@media (prefers-reduced-motion:reduce){.embers i{animation:none;height:18px;opacity:.9}}
 .link.danger{color:var(--danger)}
 .link.danger.armed{background:var(--danger);color:#fff;border-radius:6px;padding:0 6px}
 
@@ -2167,6 +2251,29 @@ const initTheme = THEME_IDS.includes(settings.theme) ? settings.theme : (Device.
 
 const buildHTML = () => `<!doctype html><html data-theme="${initTheme}" data-font="${settings.font === "serif" ? "serif" : "sans"}" style="--ts:${+settings.textSize || 1}"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, minimum-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<script>
+// Always portrait. Scriptable can't lock its window's orientation and iOS doesn't let a page lock it, so when the iPhone
+// turns sideways the page turns the other way (data-rot on <html>, CSS below): it stays upright on the phone, as if locked.
+(function () {
+  function angle() {
+    var a = screen.orientation && typeof screen.orientation.angle === "number" ? screen.orientation.angle : (typeof window.orientation === "number" ? window.orientation : 0);
+    return ((a % 360) + 360) % 360;
+  }
+  function apply() {
+    var a = angle(), side = innerWidth > innerHeight && (a === 90 || a === 270), r = side ? (a === 90 ? "90" : "-90") : "";
+    var h = document.documentElement;
+    if (r) h.setAttribute("data-rot", r); else h.removeAttribute("data-rot");
+  }
+  apply();
+  addEventListener("orientationchange", function () { apply(); setTimeout(apply, 120); });
+  addEventListener("resize", apply);
+  if (screen.orientation && screen.orientation.addEventListener) screen.orientation.addEventListener("change", apply);
+})();
+// What's happening: every line Scriptable logs (start-up, files, server, AI) arrives here, for the console and Copy
+window.__logs = [];
+window.__log = function (line) { window.__logs.push(line); if (window.__logs.length > 400) window.__logs.shift(); if (window.__onLog) window.__onLog(line); };
+window.__bridge = function (m) { var url = "grillit://a?d=" + encodeURIComponent(JSON.stringify(m)); if (window.__hostBridge) window.__hostBridge(url); else location.href = url; };
+</script>
 <style>${CSS}</style></head><body class="d-${["compact", "tiny"].includes(settings.density) ? settings.density : "comfortable"}">
 <div class="splash" id="splash" role="img" aria-label="GrillIt. Pitch. Get grilled. Share.">
   <div class="spIcon"><svg viewBox="0 0 240 240" aria-hidden="true">
@@ -2180,10 +2287,14 @@ const buildHTML = () => `<!doctype html><html data-theme="${initTheme}" data-fon
   <div class="spTag">Pitch. Get grilled. Share.</div>
 </div>
 <header id="top"></header>
-<main id="view"><div class="booting" role="status"><span class="busy-dot"></span>Loading your channels…</div></main>
+<main id="view"><div class="loading" id="bootload" role="status"><div class="embers" aria-hidden="true"><i></i><i></i><i></i></div><b class="ld-t">Loading your channels…</b>
+  <div class="slow"><p class="ld-m">This is taking longer than usual.</p><div class="ld-acts"><button class="sm primary" data-boot="retry">Try again</button><button class="sm" data-boot="log">Show what's happening</button></div></div>
+  <div class="ld-log" hidden><pre></pre><button class="sm" data-boot="copy">Copy</button></div></div></main>
 <p class="ver">GrillIt v${VERSION}</p>
 <div id="chsheet" class="sheet" aria-label="Channel settings"></div>
-<div id="ctxsheet" class="sheet" aria-label="What this channel is for"></div>
+<div id="ctxview" class="sheet" aria-label="What this channel is for"></div>
+<div id="ctxsheet" class="sheet" aria-label="Edit what this channel is for"></div>
+<div id="logsheet" class="sheet" aria-label="What's happening"></div>
 <div id="aisheet" class="sheet" aria-label="AI settings"></div>
 <div id="cfgsheet" class="sheet" aria-label="Settings"></div>
 <div id="bpabout" aria-hidden="true"></div>
@@ -2202,14 +2313,30 @@ window.__REFRESH = ${JSON.stringify(REFRESH_SVG)};
 window.__SETTINGS = ${JSON.stringify(SETTINGS_SVG)};
 // The page goes on screen first; Scriptable hands over the data once it has read it.
 window.__parts = [];
-window.__bootNote = function (title, detail) {
-  var b = document.querySelector(".booting"); if (!b) return;
-  b.className = "booting note";
-  b.innerHTML = "<b></b><span></span>" + (detail ? "<pre></pre>" : "");
-  b.querySelector("b").textContent = title;
-  b.querySelector("span").textContent = "Close GrillIt and open it again. If it keeps happening, run the installer once more.";
-  if (detail) b.querySelector("pre").textContent = detail;
+window.__bootNote = function (title, detail) {   // start-up failed or stalled: say so, with Try again and the log open
+  var b = document.getElementById("bootload"); if (!b) return;
+  b.classList.add("stuck");
+  b.querySelector(".ld-t").textContent = title;
+  b.querySelector(".ld-m").textContent = detail ? "Try again, or copy what happened and send it on. If it keeps happening, run GrillIt Installer once more." : "This is taking longer than usual.";
+  if (detail) showBootLog();
 };
+function showBootLog() {
+  var box = document.querySelector("#bootload .ld-log"), pre = box.querySelector("pre");
+  box.hidden = false; pre.textContent = window.__logs.join("\\n") || "Nothing logged yet."; pre.scrollTop = pre.scrollHeight;
+  window.__onLog = function (line) { if (window.__booted) return; pre.textContent = window.__logs.join("\\n"); pre.scrollTop = pre.scrollHeight; };
+  window.__bridge({ type: "startlog", req: "boot-log" });
+}
+window.__done = function (req, ok, txt) {   // until the app's own bridge takes over: the start-up log's earlier lines
+  if (req !== "boot-log" || window.__booted) return;
+  var pre = document.querySelector("#bootload .ld-log pre"); if (!pre) return;
+  var now = window.__logs.join("\\n"); pre.textContent = (txt || "") + (now && txt.indexOf(now) < 0 ? "\\n" + now : ""); pre.scrollTop = pre.scrollHeight;
+};
+document.addEventListener("click", function (e) {
+  var b = e.target.closest ? e.target.closest("[data-boot]") : null; if (!b || window.__booted) return;
+  if (b.dataset.boot === "retry") { window.__bridge({ type: "reboot" }); b.textContent = "Trying…"; setTimeout(function () { b.textContent = "Try again"; }, 3000); }
+  if (b.dataset.boot === "log") showBootLog();
+  if (b.dataset.boot === "copy") window.__bridge({ type: "copy", text: document.querySelector("#bootload .ld-log pre").textContent });
+});
 setTimeout(function () { if (!window.__booted) window.__bootNote("Still loading…"); }, 25000);
 document.addEventListener("visibilitychange", function () {   // coming back into view: redraw
   if (document.visibilityState !== "visible") return;
@@ -2533,7 +2660,12 @@ const ev = (js, ms = 20000) => Promise.race([
   pause(ms).then(() => { throw new Error("the page didn't respond in " + ms / 1000 + " s"); }),
 ]);
 
+const boot = { running: false, done: false, isClosed: () => false };
 async function bootApp(isClosed) {
+  boot.running = true; boot.isClosed = isClosed;
+  try { await bootSteps(isClosed); } finally { boot.running = false; }
+}
+async function bootSteps(isClosed) {
   const t0 = Date.now();
   startLog(`GrillIt ${VERSION}: reading data`);
   await loadData();
@@ -2542,7 +2674,9 @@ async function bootApp(isClosed) {
   const st = clientState(), ideas = Object.entries(st.ideas);
   st.ideas = {};
   for (let i = 0; i < ideas.length; i += 20) await ev(`window.__parts.push(${safeJSON(Object.fromEntries(ideas.slice(i, i + 20)))})`);   // in pieces: one huge message can stall WebKit
+  startLog("data handed to the page");
   await ev(`window.__boot(${safeJSON(st)})`);
+  boot.done = true;
   let seen = "";
   try { seen = await ev(`document.visibilityState + ", " + innerWidth + "x" + innerHeight + ", splash " + (document.getElementById("splash") || {}).className`, 5000); } catch (e) { seen = String(e.message || e); }
   startLog(`screen ready in ${((Date.now() - t0) / 1000).toFixed(1)} s (page: ${seen})`);
@@ -2573,6 +2707,7 @@ async function main() {
   await pause(300);                          // let the window finish appearing
   startLog("window on screen");
   await Promise.race([wv.loadHTML(buildHTML()), pause(15000)]);   // the launch screen, drawn on screen
+  logHook = line => { if (wv) wv.evaluateJavaScript(`window.__log && window.__log(${safeJSON(line)})`, false).catch(() => {}); };
   let closed = false;
   presented.then(() => { closed = true; releaseLock(); });
   bootApp(() => closed).catch(e => {         // runs beside the window: closing it never waits on this
@@ -2581,6 +2716,7 @@ async function main() {
     try { log = FileManager.local().readString(LOG_PATH).split("\n").slice(-12).join("\n"); } catch (x) {}
     if (!closed) wv.evaluateJavaScript(`window.__bootNote("GrillIt couldn't open", ${safeJSON(log)})`, false).catch(() => {});
   });
+  presented.then(() => { logHook = null; });
   await presented;
   closed = true;
   releaseLock();
