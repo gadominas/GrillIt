@@ -4,6 +4,31 @@
   "script": "GrillIt.js",
   "releases": [
     {
+      "version": "1.1.1",
+      "date": "2026-11-29",
+      "title": "Room for the whole story",
+      "highlights": [
+        {
+          "icon": "📝",
+          "title": "Channel context up to 8,000 characters",
+          "text": "Four times as much as before: purpose, scope, constraints and background, all sent with every grill."
+        },
+        {
+          "icon": "↕️",
+          "title": "An editor that grows",
+          "text": "The context box starts taller, grows as you type, and counts characters against the limit."
+        },
+        {
+          "icon": "🛰️",
+          "title": "Tells you if the server cut it",
+          "text": "With a server older than 1.1.1, GrillIt says how much was kept and that a redeploy lifts the limit."
+        }
+      ],
+      "changes": [
+        "Needs the 1.1.1 server for contexts over 2,000 characters (re-run worker/deploy.sh)"
+      ]
+    },
+    {
       "version": "1.1.0",
       "date": "2026-11-29",
       "title": "Grilled against the whole channel",

@@ -2,6 +2,16 @@
 
 All notable changes to GrillIt. Generated from `releases.json`; edit that file, not this one.
 
+## 1.1.1 (2026-11-29): Room for the whole story
+
+- 📝 **Channel context up to 8,000 characters**: Four times as much as before: purpose, scope, constraints and background, all sent with every grill.
+- ↕️ **An editor that grows**: The context box starts taller, grows as you type, and counts characters against the limit.
+- 🛰️ **Tells you if the server cut it**: With a server older than 1.1.1, GrillIt says how much was kept and that a redeploy lifts the limit.
+
+**Changes**
+
+- Needs the 1.1.1 server for contexts over 2,000 characters (re-run worker/deploy.sh)
+
 ## 1.1.0 (2026-11-29): Grilled against the whole channel
 
 - 🧭 **Say what a channel is for**: Owners write the channel's context once; it shows at the top of the channel and goes with every grill.
