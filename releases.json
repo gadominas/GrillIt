@@ -4,6 +4,35 @@
   "script": "GrillIt.js",
   "releases": [
     {
+      "version": "1.3.0",
+      "date": "2026-11-29",
+      "title": "Never stuck on Loading",
+      "highlights": [
+        {
+          "icon": "⏳",
+          "title": "Loading you can see through",
+          "text": "A small animation while it loads; after 8 seconds, Try again and Show what's happening. A failure says why, at once."
+        },
+        {
+          "icon": "🧾",
+          "title": "What's happening, live",
+          "text": "A log of start-up, files, server and AI calls as they happen, with Copy, from any slow screen or Settings."
+        },
+        {
+          "icon": "📱",
+          "title": "Always portrait",
+          "text": "Turn the iPhone sideways and GrillIt stays upright on the phone, as if rotation were locked."
+        }
+      ],
+      "changes": [
+        "A channel's context sits behind a What this channel is for button and opens in its own sheet to read and scroll; owners edit it from there",
+        "Start-up reads its three files side by side, so a slow iCloud no longer stacks up to 30 seconds"
+      ],
+      "fixes": [
+        "A channel or idea that failed to load stayed on Loading… until GrillIt was restarted"
+      ]
+    },
+    {
       "version": "1.2.0",
       "date": "2026-11-29",
       "title": "Pull to refresh",

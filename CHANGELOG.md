@@ -2,6 +2,21 @@
 
 All notable changes to GrillIt. Generated from `releases.json`; edit that file, not this one.
 
+## 1.3.0 (2026-11-29): Never stuck on Loading
+
+- ⏳ **Loading you can see through**: A small animation while it loads; after 8 seconds, Try again and Show what's happening. A failure says why, at once.
+- 🧾 **What's happening, live**: A log of start-up, files, server and AI calls as they happen, with Copy, from any slow screen or Settings.
+- 📱 **Always portrait**: Turn the iPhone sideways and GrillIt stays upright on the phone, as if rotation were locked.
+
+**Changes**
+
+- A channel's context sits behind a What this channel is for button and opens in its own sheet to read and scroll; owners edit it from there
+- Start-up reads its three files side by side, so a slow iCloud no longer stacks up to 30 seconds
+
+**Fixes**
+
+- A channel or idea that failed to load stayed on Loading… until GrillIt was restarted
+
 ## 1.2.0 (2026-11-29): Pull to refresh
 
 - ⬇️ **Pull down to refresh**: Pull the channel list or a channel down from the top to load the latest ideas and comments.
