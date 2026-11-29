@@ -4,6 +4,33 @@
   "script": "GrillIt.js",
   "releases": [
     {
+      "version": "1.1.0",
+      "date": "2026-11-29",
+      "title": "Grilled against the whole channel",
+      "highlights": [
+        {
+          "icon": "🧭",
+          "title": "Say what a channel is for",
+          "text": "Owners write the channel's context once; it shows at the top of the channel and goes with every grill."
+        },
+        {
+          "icon": "🔗",
+          "title": "Grilled against every idea in it",
+          "text": "The AI reads the channel's other ideas, what they settled and what's open, and asks about overlaps and conflicts by name."
+        },
+        {
+          "icon": "💬",
+          "title": "A comment box that feels right",
+          "text": "One rounded box with a send button inside, that grows as you type; and a little more room under the top bar."
+        }
+      ],
+      "changes": [
+        "Settings › Grilling: how many of the channel's ideas the AI reads (40) and how much of each (500 characters)",
+        "The grill says what the AI knows: the channel's context and how many other ideas",
+        "Needs the 1.1.0 server for context and channel ideas (re-run worker/deploy.sh); with an older server, grilling works as before"
+      ]
+    },
+    {
       "version": "1.0.2",
       "date": "2026-11-29",
       "title": "Your iPhone is recognised by the server",

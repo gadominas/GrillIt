@@ -2,6 +2,18 @@
 
 All notable changes to GrillIt. Generated from `releases.json`; edit that file, not this one.
 
+## 1.1.0 (2026-11-29): Grilled against the whole channel
+
+- 🧭 **Say what a channel is for**: Owners write the channel's context once; it shows at the top of the channel and goes with every grill.
+- 🔗 **Grilled against every idea in it**: The AI reads the channel's other ideas, what they settled and what's open, and asks about overlaps and conflicts by name.
+- 💬 **A comment box that feels right**: One rounded box with a send button inside, that grows as you type; and a little more room under the top bar.
+
+**Changes**
+
+- Settings › Grilling: how many of the channel's ideas the AI reads (40) and how much of each (500 characters)
+- The grill says what the AI knows: the channel's context and how many other ideas
+- Needs the 1.1.0 server for context and channel ideas (re-run worker/deploy.sh); with an older server, grilling works as before
+
 ## 1.0.2 (2026-11-29): Your iPhone is recognised by the server
 
 - 🔑 **Signs in to your server**: GrillIt now sends this iPhone's key with every request, so channels, creator links and invites work instead of ending in "Unknown device".
