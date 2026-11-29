@@ -67,6 +67,8 @@ Write the idea down. Answer the AI's hard questions. Post it with its grill card
 - **Regrill with your team.** Comments since the last version come back as questions on the next grill, named after whoever raised them. Every regrill is a new version with its own card.
 - **Ideas channels.** Create one with a creator code, invite people with single-use links, promote co-owners, comment and vote. Deleting is permanent.
 - **Drafts.** Leave a grill halfway and it waits at the top of the channel.
+- **Always portrait.** Turn the iPhone sideways and GrillIt stays upright on the phone, as if rotation were locked.
+- **Never stuck on Loading.** Loading shows a small animation; after 8 seconds it offers **Try again** and **Show what's happening**, a live log of start-up, files, server and AI calls you can copy. A failure says why, at once.
 - **Your team's own server.** A small Cloudflare Worker with a D1 database, deployed once from [`worker/`](worker). It never sees an AI key or a grill.
 - **Widget, launch screen, settings, updates.** New ideas on the Home and Lock Screen, a branded launch screen, six palettes, and new versions offered in the app.
 
@@ -101,7 +103,7 @@ What else you need:
 | --- | --- |
 | Join your team | Tap the invite link you were sent, or **Join with link** and paste it |
 | Start a channel | Tap the creator link, or **Create channel** and paste the code |
-| Say what a channel is for | Owners and co-owners: **Edit** on the context at the top of the channel (or **Say what this channel is for** while it has none, or the people icon › **Edit context**). Up to 8,000 characters; **Save context**. Everyone sees it at the top of the channel, and every grill there uses it |
+| Say what a channel is for | Tap **What this channel is for** at the top of the channel to read it in its own sheet; owners and co-owners tap **Edit context** there (or **Say what this channel is for** while it has none). Up to 8,000 characters. Every grill in the channel uses it |
 | See what's new | Pull the list down from the top until it says **Release to refresh**, or tap ↻ in the header. Not while grilling |
 | Invite someone | In the channel, tap the people icon › **Invite someone**. Each link works once, for one person |
 | Post an idea | **New idea**, write it roughly, **Start grilling**. Answer each question, then **Finish and write it up**, edit, and **Post** |
@@ -168,6 +170,7 @@ GrillIt checks this repository for a new version each time it opens. When one is
 | "This invite was already used, revoked or never existed" | Invite links work once. Ask for a new one |
 | No **New idea** button | Add a Claude or OpenAI key in Settings › AI settings |
 | A grill stops with "That didn't work" | Tap **Try again**; check the key with **Test connection** in AI settings |
+| It stays on Loading | After 8 seconds, tap **Try again**. **Show what's happening** (also in Settings › Updates) shows each step live; **Copy log** and send it to whoever runs your server |
 | The widget says "Updated …" in amber | It couldn't reach the server lately; open GrillIt once |
 
 ## Built with
