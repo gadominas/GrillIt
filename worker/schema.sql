@@ -71,7 +71,9 @@ CREATE TABLE IF NOT EXISTS comments (
   version INTEGER NOT NULL,       -- the version it was written on: a regrill takes the comments since its version
   member_id TEXT NOT NULL REFERENCES members(id),
   body TEXT NOT NULL,
-  created_at INTEGER NOT NULL
+  created_at INTEGER NOT NULL,
+  parent_id TEXT,                 -- a reply: the comment it answers (server 1.2.0)
+  card TEXT                       -- a grilled answer's card, as JSON (server 1.2.0)
 );
 CREATE TABLE IF NOT EXISTS votes (
   idea_id TEXT NOT NULL REFERENCES ideas(id) ON DELETE CASCADE,

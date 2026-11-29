@@ -99,6 +99,19 @@ const memB = (await call("GET", `/channels/${ch}/members`, null, secret(B))).j;
 ok(memB.invites.length === 1, "unused invite is listed for managers");
 ok((await call("DELETE", `/channels/${ch}/invites/${memB.invites[0].id}`, null, secret(B))).s === 200, "invite revoked");
 ok((await call("POST", "/join", { token: inv2, displayName: "Eve" }, secret(C))).s === 403, "a revoked invite doesn't work");
+// 1.2.0: grilled answers to a comment
+{ const ideaNow = (await call("GET", `/ideas/${idea}`, null, secret(B))).j.idea;
+  const author = ideaNow.mine ? B : null;
+  const asker = [A, C].find(() => true);
+  const q = (await call("POST", `/ideas/${idea}/comments`, { body: "Who owns the backend guild's budget?" }, secret(B))).j.comment.id;
+  const r1 = await call("POST", `/ideas/${idea}/comments`, { body: "The platform team owns it, after a grill.", parentId: q, card: card(2) }, secret(B));
+  ok(author && r1.s === 200, "the idea's author answers a comment with a grilled answer");
+  const got = (await call("GET", `/ideas/${idea}`, null, secret(B))).j.idea.comments.find((c) => c.id === r1.j.comment.id);
+  ok(got && got.parentId === q && got.card && got.card.items.length === 2 && got.card.counts.own === 1, "it comes back as a reply, with its grill card recounted");
+  ok((await call("POST", `/ideas/${idea}/comments`, { body: "nested", parentId: r1.j.comment.id }, secret(B))).s === 400, "replies don't nest");
+  ok((await call("POST", `/ideas/${idea}/comments`, { body: "x", card: card(1) }, secret(B))).s === 400, "a grilled answer must answer a comment");
+  ok((await call("POST", `/ideas/${idea}/comments`, { body: "x", parentId: "nope" }, secret(B))).s === 404, "and that comment must exist");
+  ok((await call("DELETE", `/comments/${q}`, null, secret(B))).s === 200 && !(await call("GET", `/ideas/${idea}`, null, secret(B))).j.idea.comments.some((c) => c.id === r1.j.comment.id), "deleting a comment deletes its answers"); }
 // 1.1.0: channel context and the brief the AI grills against
 ok((await call("PATCH", `/channels/${ch}`, { context: "Ideas that cut build and release time. Budget: no new paid tools this year." }, secret(B))).s === 200, "the owner sets the channel's context");
 ok((await call("PATCH", `/channels/${ch}`, { context: "hijack" }, secret(C))).s === 403, "an outsider can't");
@@ -122,12 +135,13 @@ ok((await call("PATCH", "/me", { displayName: "Bohdan P." }, secret(B))).s === 2
 // 1.1.0 migration: a database made from the 1.0 schema gets channels.context on the Worker's first request
 {
   const old = new DatabaseSync(":memory:");
-  old.exec(readFileSync(new URL("../schema.sql", import.meta.url), "utf8").replace(/,\n\s*context TEXT NOT NULL DEFAULT ''[^\n]*/, ""));
+  old.exec(readFileSync(new URL("../schema.sql", import.meta.url), "utf8").replace(/,\n\s*context TEXT NOT NULL DEFAULT ''[^\n]*/, "").replace(/,\n\s*parent_id TEXT,[^\n]*\n\s*card TEXT[^\n]*/, ""));
   ok(!old.prepare("PRAGMA table_info(channels)").all().some((c) => c.name === "context"), "a 1.0 database has no context column");
   const oldEnv = { DB: { prepare(q) { const st = { args: [], bind(...a) { st.args = a; return st; }, first: async () => old.prepare(q).get(...st.args) || null, all: async () => ({ results: old.prepare(q).all(...st.args) }), run: async () => ({ meta: { changes: Number(old.prepare(q).run(...st.args).changes) } }) }; return st; } } };
   const fresh = (await import("../src/index.js?migration")).default;
   const r = await fresh.fetch(new Request(BASE + "/health"), oldEnv);
   ok(r.status === 200 && old.prepare("PRAGMA table_info(channels)").all().some((c) => c.name === "context"), "the Worker adds it on its first request");
+  ok(["parent_id", "card"].every((n) => old.prepare("PRAGMA table_info(comments)").all().some((c) => c.name === n)), "and the 1.2.0 comment columns");
   const again = (await import("../src/index.js?migration-again")).default;
   ok((await again.fetch(new Request(BASE + "/health"), oldEnv)).status === 200, "and a second Worker starts fine on the migrated database");
 }

@@ -48,7 +48,7 @@ node test/run.mjs     # Node 22+: the Worker against a real SQLite database, 39 
 
 ## Updating
 
-Re-run `./deploy.sh` (or `npx wrangler deploy` from `worker/`). Schema changes apply themselves: 1.1.0 adds `channels.context` on its first request, so there's nothing to run by hand.
+Re-run `./deploy.sh` (or `npx wrangler deploy` from `worker/`). Schema changes apply themselves on the first request (1.1.0 adds `channels.context`, 1.2.0 adds `comments.parent_id` and `comments.card`), so there's nothing to run by hand. GrillIt 1.5.0's Grill this on a comment needs server 1.2.0; with an older one the app says so before any AI call.
 
 ## API
 
@@ -73,7 +73,7 @@ Every request but `/health`, `/devices`, `/i/…`, `/c/…` and `/admin/…` car
 | `PATCH /channels/:id/members/:mid` | owner, co-owner; anyone for `me` | `{ role }` or `{ remove: true }`; an owner who leaves hands over to the longest-standing co-owner |
 | `GET /ideas/:id` | member | All versions with cards, and comments |
 | `POST /ideas/:id/versions` | author | A regrill: the next version and its card |
-| `POST /ideas/:id/comments` | member | A comment on the current version |
+| `POST /ideas/:id/comments` | member | `{ body }`; a reply adds `parentId` (a comment on this idea; replies don't nest); a grilled answer also adds `card`, only from the idea's author. Deleting a comment deletes its replies |
 | `PUT /ideas/:id/vote` | member | `{ value: 1, -1 or 0 }` |
 | `DELETE /ideas/:id` | author, owner, co-owner | Hard delete: every version, card, comment and vote |
 | `DELETE /comments/:id` | its author, owner, co-owner | Hard delete |

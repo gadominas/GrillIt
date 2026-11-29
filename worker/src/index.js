@@ -3,7 +3,7 @@
 // or a grill session: grilling runs on each member's iPhone, and only the finished post and its card arrive here.
 // Device secrets, invite tokens and creator codes are stored only as SHA-256 hashes.
 
-const VERSION = "1.1.1";
+const VERSION = "1.2.0";
 const LIMIT = { title: 80, body: 6000, comment: 2000, name: 60, displayName: 40, field: 1200, items: 60, context: 8000 };
 
 const json = (o, s = 200) => new Response(JSON.stringify(o), { status: s, headers: { "Content-Type": "application/json; charset=utf-8", "Cache-Control": "no-store" } });
@@ -21,9 +21,17 @@ async function body(req) { try { return await req.json(); } catch (e) { return {
 // ── schema changes, applied by the Worker itself on its first request, so a redeploy is all an update needs ──
 // 1.1.0: channels.context. A database made from the 1.1.0 schema already has it ("duplicate column": nothing to do).
 let migrated = null;
+// 1.2.0: comments.parent_id and comments.card (a grilled answer to a comment).
+const MIGRATIONS = [
+  "ALTER TABLE channels ADD COLUMN context TEXT NOT NULL DEFAULT ''",
+  "ALTER TABLE comments ADD COLUMN parent_id TEXT",
+  "ALTER TABLE comments ADD COLUMN card TEXT",
+];
 async function migrate(env) {
-  try { await env.DB.prepare("ALTER TABLE channels ADD COLUMN context TEXT NOT NULL DEFAULT ''").run(); }
-  catch (e) { if (!/duplicate column/i.test(String((e && e.message) || e))) console.error('migration 1.1.0: ' + ((e && e.message) || e)); }
+  for (const q of MIGRATIONS) {
+    try { await env.DB.prepare(q).run(); }
+    catch (e) { if (!/duplicate column/i.test(String((e && e.message) || e))) console.error('migration: ' + q + ': ' + ((e && e.message) || e)); }
+  }
 }
 
 // ── who is asking ──
@@ -266,7 +274,7 @@ async function route(req, env, dev, url) {
       const [vs, cs, vt, au] = await Promise.all([
         env.DB.prepare(`SELECT v.version, v.title, v.body, v.rewritten, v.created_at, g.items, g.n_own, g.n_accepted, g.n_open, g.provider, g.model, g.summary
           FROM versions v LEFT JOIN grill_cards g ON g.idea_id = v.idea_id AND g.version = v.version WHERE v.idea_id = ? ORDER BY v.version DESC`).bind(idea.id).all(),
-        env.DB.prepare(`SELECT c.id, c.version, c.member_id, c.body, c.created_at, a.display_name, a.removed_at FROM comments c JOIN members a ON a.id = c.member_id
+        env.DB.prepare(`SELECT c.id, c.version, c.member_id, c.body, c.created_at, c.parent_id, c.card, a.display_name, a.removed_at FROM comments c JOIN members a ON a.id = c.member_id
           WHERE c.idea_id = ? ORDER BY c.created_at`).bind(idea.id).all(),
         env.DB.prepare("SELECT COALESCE(SUM(value), 0) AS votes, (SELECT value FROM votes WHERE idea_id = ?1 AND member_id = ?2) AS mine FROM votes WHERE idea_id = ?1").bind(idea.id, m.id).first(),
         env.DB.prepare("SELECT display_name, removed_at FROM members WHERE id = ?").bind(idea.author_id).first(),
@@ -277,7 +285,8 @@ async function route(req, env, dev, url) {
         versions: (vs.results || []).map((v) => ({ version: v.version, title: v.title, body: v.body, rewritten: !!v.rewritten, createdAt: v.created_at,
           card: { items: v.items ? JSON.parse(v.items) : [], counts: { own: v.n_own || 0, accepted: v.n_accepted || 0, open: v.n_open || 0 }, provider: v.provider || "", model: v.model || "", summary: v.summary || "" } })),
         comments: (cs.results || []).map((c) => ({ id: c.id, version: c.version, memberId: c.member_id, authorName: c.display_name, authorFormer: !!c.removed_at,
-          body: c.body, createdAt: c.created_at, mine: c.member_id === m.id, canDelete: c.member_id === m.id || manages(m) })),
+          body: c.body, createdAt: c.created_at, mine: c.member_id === m.id, canDelete: c.member_id === m.id || manages(m),
+          parentId: c.parent_id || null, card: c.card ? (() => { try { return JSON.parse(c.card); } catch (e) { return null; } })() : null })),
       } });
     }
     if (M === "POST" && seg[2] === "versions") {
@@ -292,10 +301,23 @@ async function route(req, env, dev, url) {
       return json({ version: v });
     }
     if (M === "POST" && seg[2] === "comments") {
-      const text = clip((await body(req)).body, LIMIT.comment);
+      const b = await body(req), text = clip(b.body, LIMIT.comment);
       if (!text) return fail("Write something first");
+      let parent = null, card = null;
+      if (b.parentId) {   // a reply answers one comment on this idea; replies don't nest
+        parent = await env.DB.prepare("SELECT id, parent_id FROM comments WHERE id = ? AND idea_id = ?").bind(String(b.parentId), idea.id).first();
+        if (!parent) return fail("That comment is gone", 404);
+        if (parent.parent_id) return fail("Answer the comment itself, not a reply");
+      }
+      if (b.card) {   // a grilled answer: only the idea's author grills, and only in answer to a comment
+        if (!mine) return fail("Only the idea's author can post a grilled answer", 403);
+        if (!parent) return fail("A grilled answer answers a comment");
+        card = cleanCard(b.card);
+        if (!card.items.length) return fail("A grilled answer needs its grill card");
+      }
       const cid = id();
-      await env.DB.prepare("INSERT INTO comments (id, idea_id, version, member_id, body, created_at) VALUES (?, ?, ?, ?, ?, ?)").bind(cid, idea.id, idea.current_version, m.id, text, now()).run();
+      await env.DB.prepare("INSERT INTO comments (id, idea_id, version, member_id, body, created_at, parent_id, card) VALUES (?, ?, ?, ?, ?, ?, ?, ?)")
+        .bind(cid, idea.id, idea.current_version, m.id, text, now(), parent ? parent.id : null, card ? JSON.stringify({ items: card.items, counts: { own: card.own, accepted: card.accepted, open: card.open }, provider: card.provider, model: card.model, summary: card.summary }) : null).run();
       return json({ comment: { id: cid } });
     }
     if (M === "PUT" && seg[2] === "vote") {
@@ -319,7 +341,7 @@ async function route(req, env, dev, url) {
     if (!c) return fail("This comment is gone", 404);
     const m = await member(env, dev.id, c.channel_id);
     if (!m || (c.member_id !== m.id && !manages(m))) return fail("Only its author, the owner and co-owners can delete a comment", 403);
-    await env.DB.prepare("DELETE FROM comments WHERE id = ?").bind(c.id).run();
+    await env.DB.prepare("DELETE FROM comments WHERE id = ? OR parent_id = ?").bind(c.id, c.id).run();   // its answers go with it
     return json({ ok: true });
   }
   return fail("Not found", 404);
