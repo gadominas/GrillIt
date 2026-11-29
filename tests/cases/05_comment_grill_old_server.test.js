@@ -1,0 +1,34 @@
+// 05 Grill this on a comment with a 1.1 server: it says the server needs updating, before any AI call or post
+const { scenario, ai } = require(process.env.TESTKIT || '../../../app-blueprints/testkit');
+const { server } = require('../fixtures');
+scenario('an older server: Grill this on a comment says the server needs updating, before any AI call', async (t) => {
+  const state = {};
+  const s = await server({ state });
+  const code = JSON.parse((await s.admin('/admin/creator-codes', { note: 'test' })).text).code;
+  const OLDV = [{ name: 'a 1.1 server', match: (u) => /\/health$/.test(u), respond: { status: 200, json: { ok: true, version: '1.1.1' } } }];
+  const AI2 = ai({ answers: [[/You rewrite an idea/, { title: 'An idea', body: 'Something worth grilling.' }], [/You grill one idea/, (sys, user) => /Questions asked so far: 0/.test(user) ? { question: 'Who is it for?', why: '', recommended: 'One team.', branch: 'Users' } : { done: true }]] });
+  const a = await t.open({ state, routes: OLDV.concat(AI2), kc: { GRILLIT_ANTHROPIC_KEY: 'sk-ant-test' }, args: { queryParameters: { create: code } } });
+  a.answer(['Team ideas']);
+  await a.booted();
+  await a.until(() => a.$('[data-act="new"]'), 8000, 'the channel');
+  a.tap('[data-act="new"]'); await a.until(() => a.$('#nt'), 2000, 'the form');
+  a.type('#nt', 'An idea'); a.type('#nb', 'Something worth grilling, in a couple of sentences.');
+  a.tap('[data-act="grill-start"]');
+  await a.until(() => a.$('[data-act="ans-acc"]'), 6000, 'the question');
+  a.tap('[data-act="ans-acc"]');
+  await a.until(() => a.$('#rt'), 6000, 'the review');
+  a.tap('[data-act="grill-post"]');
+  await a.until(() => a.$('#cb'), 8000, 'the idea page');
+  const ideaId = s.sql.prepare('SELECT id FROM ideas').get().id;
+  const chId = s.sql.prepare('SELECT id FROM channels').get().id;
+  s.sql.prepare("INSERT INTO devices (id, secret_hash, created_at) VALUES ('dev-b', 'hash-b', 1)").run();
+  s.sql.prepare("INSERT INTO members (id, channel_id, device_id, display_name, role, joined_at) VALUES ('m-b', ?, 'dev-b', 'Bohdan', 'member', 1)").run(chId);
+  s.sql.prepare("INSERT INTO comments (id, idea_id, version, member_id, body, created_at) VALUES ('c-x', ?, 1, 'm-b', 'Is this needed?', 1)").run(ideaId);
+  a.tap('[data-act="refresh"]');
+  await a.until(() => a.$('[data-act="grill-comment"]'), 6000, 'Grill this');
+  const before = (a.log.ai || []).length;
+  a.tap('[data-act="grill-comment"]');
+  await a.until(() => /redeploy worker/.test(a.text('#toast') || ''), 4000, 'the message');
+  t.check((a.log.ai || []).length === before, 'no AI call is made, and nothing is posted');
+  await t.close(a);
+});

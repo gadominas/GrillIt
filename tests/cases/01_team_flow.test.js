@@ -5,8 +5,14 @@ const { server } = require('../fixtures');
 // The AI: two questions, then done; the regrill asks about the comment first; the write-up uses the answers
 const asked = (user) => +((user.match(/Questions asked so far: (\d+)/) || [])[1] || 0);
 const AI = ai({ answers: [
+  [/You write the author's reply to a teammate's comment/, { body: 'No, Bohdan: ADRs record decisions once they are made; GrillIt tests ideas before they become one.' }],
   [/You rewrite an idea/, { title: 'GrillIt: ideas, grilled first', body: 'Share ideas in team channels after an AI grill.\n\nOpen questions: none yet.' }],
   [/You grill one idea/, (system, user) => {
+    if (/This is a focused grill on one comment/.test(system)) {
+      return asked(user) === 0
+        ? { question: 'What does an ADR record that a grill card does not?', why: 'It decides whether they overlap', recommended: 'ADRs record a decision once made; a grill card tests an idea before it becomes one.', branch: 'Overlap', raisedBy: 'Bohdan' }
+        : { done: true, summary: 'Enough to answer Bohdan.' };
+    }
     if (/This is a regrill/.test(system)) {
       return asked(user) === 0
         ? { question: 'Bohdan says this duplicates the ADR board. Does it?', why: 'Overlap kills adoption', recommended: 'No: ADRs record decisions, GrillIt tests ideas before they become one.', branch: 'Overlap', raisedBy: 'Bohdan' }
@@ -125,11 +131,33 @@ scenario('the team flow: create, invite, join, grill, post, comment, regrill', a
   await a2.until(() => a2.$('.icard'), 8000, 'the idea in the feed');
   a2.tap('.icard');
   await a2.until(() => a2.$('[data-act="regrill"]'), 6000, 'Regrill');
+
+  t.step('D2. Gediminas grills Bohdan\'s comment and answers it');
+  await a2.until(() => /Duplicates the ADR board/.test(a2.text('.cmts') || ''), 6000, 'Bohdan\'s comment, fresh from the server');
+  t.check(!!a2.$('[data-act="grill-comment"]') && /Grill this/.test(a2.text('[data-act="grill-comment"]')), 'the author sees Grill this on a teammate\'s comment');
+  a2.tap('[data-act="grill-comment"]');
+  await a2.until(() => /What does an ADR record/.test(a2.text('.gq-q') || ''), 8000, 'the focused question');
+  t.check(/Duplicates the ADR board/.test(a2.text('.challenge')) && /Grilling Bohdan's comment/.test(a2.text('.gh .kick')), 'the grill shows the comment it is about');
+  const fq = (a2.log.ai || []).filter((x) => /This is a focused grill on one comment/.test(x.system));
+  t.check(fq.length && /<challenge author="Bohdan">[\s\S]*Duplicates the ADR board\?[\s\S]*<\/challenge>/.test(fq[0].user) && /at most 6 questions/.test(fq[0].system) && /<channel name="Platform ideas">/.test(fq[0].user), 'the request carries the comment as quoted data, the limit and the channel');
+  a2.tap('[data-act="ans-acc"]');
+  await a2.until(() => a2.$('#rb') && !a2.$('#rt'), 8000, 'the answer to review');
+  t.check(/Your answer to Bohdan/.test(a2.text('.review')) && /ADRs record decisions/.test(a2.$('#rb').value), 'the AI drafts the answer from the grill, to edit before posting');
+  a2.tap('[data-act="grill-post"]');
+  await a2.until(() => a2.$('.cmt.reply.grilled'), 8000, 'the grilled answer under the comment');
+  t.check(/grilled answer/.test(a2.text('.cmt.reply.grilled .cmt-h')) && /ADRs record decisions/.test(a2.text('.cmt.reply.grilled p')), 'it sits under Bohdan\'s comment, labelled as a grilled answer');
+  t.check(/1 accepted/.test(a2.text('.cmt.reply.grilled .mini-card summary')) && /What does an ADR record/.test(a2.text('.cmt.reply.grilled .mini-card .gitems')), 'with its own grill card');
+  t.check(/answered/.test(a2.text('.cmt-h')) && /Grill again/.test(a2.text('[data-act="grill-comment"]')), 'the comment shows it is answered');
+  const row = s.sql.prepare("SELECT parent_id, card FROM comments WHERE parent_id IS NOT NULL").get();
+  t.check(row && JSON.parse(row.card).items.length === 1, 'the server keeps the answer as a reply with its card');
+
+  t.step('E0. And the regrill knows it is answered');
   a2.tap('[data-act="regrill"]');
   await a2.until(() => /duplicates the ADR board/.test(a2.text('.gq-q') || ''), 8000, 'the comment as a question');
   t.check(/raised by Bohdan/.test(a2.text('.gq .kick')), 'the question names who raised it');
   const rq = (a2.log.ai || []).filter((x) => /This is a regrill/.test(x.system));
   t.check(rq.length && /<comments>[\s\S]*Bohdan[\s\S]*Duplicates the ADR board\?[\s\S]*<\/comments>/.test(rq[0].user), 'the regrill prompt carries the comment as quoted data');
+  t.check(rq.length && /The author already answered this after a grill: No, Bohdan/.test(rq[0].user) && !/^- Gediminas/m.test(rq[0].user.split('<comments>')[1] || ''), 'with the grilled answer beside it, not as a comment of its own');
   a2.tap('[data-act="ans-acc"]');
   await a2.until(() => a2.$('#rt'), 8000, 'the review');
   a2.tap('[data-act="grill-post"]');
