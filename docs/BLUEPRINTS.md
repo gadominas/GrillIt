@@ -12,6 +12,7 @@ The script's `BLUEPRINTS` block is the source of truth; this table mirrors it an
 | [launch-screen](https://github.com/gadominas/app-blueprints/blob/launch-screen-v1.0.2/blueprints/launch-screen.md) | 1.0.2 | 1.0.0 | The Pop part is a flame path rather than a circle; the Detail part is the flame's core |
 | [widgets](https://github.com/gadominas/app-blueprints/blob/widgets-v1.2.1/blueprints/widgets.md) | 1.2.1 | 1.0.0 | `widgetModel()` asks the server for at most `widgetFetchBudget` seconds (default 8), like BlogPulse's scan, and never registers the device or writes the app's files |
 | [ai-invitation](https://github.com/gadominas/app-blueprints/blob/ai-invitation-v1.2.2/blueprints/ai-invitation.md) | 1.2.2 | 1.0.0 | `window.canInvite()` holds the invitation while a grill is on screen |
+| [pull-to-refresh](https://github.com/gadominas/app-blueprints/blob/pull-to-refresh-v1.0.0/blueprints/pull-to-refresh.md) | 1.0.0 | 1.2.0 | First app on the blueprint. Starts on the same screens as the header's ↻ (not while grilling), never over the launch screen, the update offer, the AI invitation or a sheet; refreshes the channels plus the open channel and idea, as ↻ does; the Scriptable side's `refresh` now answers the request so the pill goes when the new state is in |
 
 ## Recipes
 
