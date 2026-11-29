@@ -23,7 +23,7 @@
  */
 
 // This build's version. When releasing, bump it and add a matching entry to releases.json.
-const VERSION = '1.0.1';
+const VERSION = '1.0.2';
 const APP_ID = 'grillit';   // unique per app, never changes
 const REPO_RAW = 'https://raw.githubusercontent.com/gadominas/GrillIt/main/';
 const SCRIPT_FILE = 'GrillIt.js';   // the script's file name in the repository
@@ -241,8 +241,9 @@ async function apiCall(method, path, body = null, opts = {}) {
   const req = new Request(serverUrl() + path);
   req.method = method;
   req.timeoutInterval = opts.timeout || cfg("apiTimeout");
-  req.headers = { "Content-Type": "application/json", "Accept": "application/json" };
-  if (!opts.anonymous) req.headers.Authorization = "Bearer " + deviceSecret();
+  const headers = { "Content-Type": "application/json", "Accept": "application/json" };
+  if (!opts.anonymous) headers.Authorization = "Bearer " + deviceSecret();
+  req.headers = headers;   // assign whole: Scriptable's req.headers returns a copy, so req.headers.X = … is silently lost
   if (body) req.body = JSON.stringify(body);
   const t0 = Date.now();
   let data = null, status = 0;

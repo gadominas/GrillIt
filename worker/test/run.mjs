@@ -6,14 +6,17 @@ import worker from "../src/index.js";
 
 const sql = new DatabaseSync(":memory:");
 sql.exec(readFileSync(new URL("../schema.sql", import.meta.url), "utf8"));
-const norm = (q) => q;   // D1 and SQLite share ?1 / ? parameters
+// D1 accepts ?NNN reused or out of order (as SQLite does); node:sqlite does not, so rewrite each to a plain ? in order.
+// A bare ? takes the next number after the largest so far, as in SQLite.
+const norm = (q, a) => { let max = 0; const args = []; const out = q.replace(/\?(\d*)/g, (_, n) => { const i = n ? +n : max + 1; max = Math.max(max, i); args.push(a[i - 1]); return "?"; }); return [out, args]; };
+const exec = (q, a, how) => { const [nq, na] = norm(q, a); return sql.prepare(nq)[how](...na); };
 const D1 = {
   prepare(q) {
     const st = { q, args: [],
       bind(...a) { st.args = a; return st; },
-      first() { const r = sql.prepare(norm(q)).get(...st.args); return Promise.resolve(r ? { ...r } : null); },
-      all() { return Promise.resolve({ results: sql.prepare(norm(q)).all(...st.args).map((r) => ({ ...r })) }); },
-      run() { const r = sql.prepare(norm(q)).run(...st.args); return Promise.resolve({ meta: { changes: Number(r.changes) } }); },
+      first() { const r = exec(q, st.args, "get"); return Promise.resolve(r ? { ...r } : null); },
+      all() { return Promise.resolve({ results: exec(q, st.args, "all").map((r) => ({ ...r })) }); },
+      run() { const r = exec(q, st.args, "run"); return Promise.resolve({ meta: { changes: Number(r.changes) } }); },
     };
     return st;
   },
