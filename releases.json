@@ -4,13 +4,50 @@
   "script": "GrillIt.js",
   "releases": [
     {
+      "version": "1.0.1",
+      "date": "2026-11-29",
+      "title": "Settings look like every other app",
+      "highlights": [
+        {
+          "icon": "🎨",
+          "title": "Colour swatches fixed",
+          "text": "Settings › Appearance shows its colour tiles, with their accent dot and a ring on the one you picked, as in the sister apps."
+        },
+        {
+          "icon": "✅",
+          "title": "Checked from now on",
+          "text": "The shared tests now compare Settings with the blueprint, so the look can't drift again unnoticed."
+        },
+        {
+          "icon": "🔥",
+          "title": "Everything else as before",
+          "text": "Your channels, drafts, settings and keys are kept."
+        }
+      ],
+      "fixes": [
+        "Appearance's colour swatches lost five style rules in 1.0.0 and showed as bare squares with large labels"
+      ]
+    },
+    {
       "version": "1.0.0",
       "date": "2026-11-29",
       "title": "Get your ideas grilled",
       "highlights": [
-        { "icon": "🔥", "title": "Grilled before it's posted", "text": "AI asks one hard question at a time, each with a recommended answer you accept, replace or leave open." },
-        { "icon": "👥", "title": "Ideas channels", "text": "Create a channel with a creator code, invite your team with single-use links, comment and vote." },
-        { "icon": "↻", "title": "Regrill with your team", "text": "Comments become questions on the next grill; every regrill is a new version with its own card." }
+        {
+          "icon": "🔥",
+          "title": "Grilled before it's posted",
+          "text": "AI asks one hard question at a time, each with a recommended answer you accept, replace or leave open."
+        },
+        {
+          "icon": "👥",
+          "title": "Ideas channels",
+          "text": "Create a channel with a creator code, invite your team with single-use links, comment and vote."
+        },
+        {
+          "icon": "↻",
+          "title": "Regrill with your team",
+          "text": "Comments become questions on the next grill; every regrill is a new version with its own card."
+        }
       ]
     }
   ]
