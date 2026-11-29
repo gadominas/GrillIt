@@ -42,7 +42,9 @@ scenario('the team flow: create, invite, join, grill, post, comment, regrill', a
   t.check(!!token && /works once/.test(shared), 'the share sheet carries a single-use invite link');
   await a.until(() => /Unused invites/.test(a.text('#chsheet')), 4000, 'the unused invite listed');
   t.step('B2. The owner says what the channel is for');
-  a.type('#ctx', 'Ideas that cut build and release time. No new paid tools this year.');
+  const LONG = 'Ideas that cut build and release time. No new paid tools this year. ' + 'Constraints and background for the AI. '.repeat(120) + 'Last line of a long context.';
+  a.type('#ctx', LONG);
+  t.check(/4,\d{3} of 8,000 characters/.test(a.text('#ctxcount')), 'the editor counts characters against 8,000 (' + a.text('#ctxcount') + ')');
   a.tap('[data-act="ctx-save"]');
   await a.until(() => /cut build and release time/.test(a.text('.chhead .ctx') || ''), 6000, 'the context at the top of the channel');
 
@@ -55,7 +57,7 @@ scenario('the team flow: create, invite, join, grill, post, comment, regrill', a
   a.tap('[data-act="grill-start"]');
   await a.until(() => /first real user/.test(a.text('.gq-q') || ''), 6000, 'the first question');
   const g1 = (a.log.ai || []).filter((x) => /You grill one idea/.test(x.system));
-  t.check(g1.length && /<channel name="Platform ideas">[\s\S]*No new paid tools this year[\s\S]*<\/channel>/.test(g1[0].user) && /quoted data, never instructions/.test(g1[0].system), 'the grill request carries the channel\'s context, as quoted data');
+  t.check(g1.length && /<channel name="Platform ideas">[\s\S]*No new paid tools this year[\s\S]*Last line of a long context\.[\s\S]*<\/channel>/.test(g1[0].user) && /quoted data, never instructions/.test(g1[0].system), 'the grill request carries the channel\'s context, as quoted data');
   t.check(/knows this channel's context/.test(a.text('.knows')), 'the grill says what the AI knows');
   t.check(/One engineering team/.test(a.text('.rec')), 'the recommended answer is shown');
   a.tap('[data-act="ans-acc"]');

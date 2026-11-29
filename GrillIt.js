@@ -23,7 +23,7 @@
  */
 
 // This build's version. When releasing, bump it and add a matching entry to releases.json.
-const VERSION = '1.1.0';
+const VERSION = '1.1.1';
 const APP_ID = 'grillit';   // unique per app, never changes
 const REPO_RAW = 'https://raw.githubusercontent.com/gadominas/GrillIt/main/';
 const SCRIPT_FILE = 'GrillIt.js';   // the script's file name in the repository
@@ -75,6 +75,7 @@ const AI_INVITE = {
   ],
 };
 const DAY = 864e5;
+const CONTEXT_MAX = 8000;   // a channel's context, in characters (the server's limit too, from 1.1.1)
 
 // ───────── Shared backend (draft blueprint shared-backend 0.1.0) ─────────
 // The server is this app's own Cloudflare Worker (worker/ in the repository). The device secret is made on this
@@ -709,7 +710,7 @@ function draftForClient(d) {
 }
 function clientState() {
   return {
-    channels: cache.channels.map(c => Object.assign({}, c, { unread: unreadOf(c) })), prevSeen,
+    channels: cache.channels.map(c => Object.assign({}, c, { unread: unreadOf(c) })), prevSeen, contextMax: CONTEXT_MAX,
     feeds: cache.feeds, ideas: cache.ideas, cacheAt: cache.at,
     drafts: Object.values(drafts).sort((a, b) => b.updatedAt - a.updatedAt).map(draftForClient),
     server: { ready: serverReady(), url: serverUrl(), device: (deviceId() || "").slice(0, 8), registered: !!deviceSecret() },
@@ -885,8 +886,12 @@ async function handle(m) {
     case "ch-context": {
       let ok = false;
       try {
-        await apiCall("PATCH", `/channels/${encodeURIComponent(m.ch)}`, { context: clip(m.text, 2000) });
-        await refreshChannels(); ok = true; toast(String(m.text || "").trim() ? "Channel context saved: every grill here uses it" : "Channel context removed");
+        const text = clip(m.text, CONTEXT_MAX);
+        const r = await apiCall("PATCH", `/channels/${encodeURIComponent(m.ch)}`, { context: text });
+        await refreshChannels(); ok = true;
+        const kept = r.context != null ? r.context.length : ((chById(m.ch) || {}).context || "").length;
+        if (text && kept < text.length) toast(`Your server kept the first ${kept.toLocaleString()} characters: redeploy worker/ (worker/deploy.sh) to save up to ${CONTEXT_MAX.toLocaleString()}`);
+        else toast(text ? "Channel context saved: every grill here uses it" : "Channel context removed");
       } catch (e) { toast(/name is needed/i.test(errText(e)) ? "Your server is on GrillIt 1.0: redeploy worker/ (worker/deploy.sh) to save a context" : errText(e)); }
       saveAll(); push(); return call("__done", m.req, ok, "");
     }
@@ -1025,6 +1030,8 @@ function clientApp() {
   const form = {};            // what's typed, by element id: kept across re-renders
   const ideaVer = {};         // version shown per idea
   let newOpen = false, answerOpen = false, armed = null, members = {}, chOpen = null, ctxOpen = false;
+  const ctxCount = t => `${String(t).length.toLocaleString()} of ${(S.contextMax || 8000).toLocaleString()} characters`;
+  const growCtx = () => { const x = $("#ctx"); if (x) { x.style.height = "auto"; x.style.height = Math.min(innerHeight * 0.6, Math.max(180, x.scrollHeight + 2)) + "px"; } };
   const $ = s => document.querySelector(s);
   const esc = s => String(s == null ? "" : s).replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
   const DAY = 864e5;
@@ -1516,7 +1523,8 @@ function clientApp() {
       ${mgr ? `<div class="acts-row"><button class="primary" data-act="ch-invite">Invite someone</button><button class="sm" data-act="ch-rename">Rename</button></div>
         <p class="hint">Each invite link works once, for one person. Send it any way you like; it opens GrillIt and joins this channel.</p>` : `<p class="hint">Only the owner and co-owners can invite people.</p>`}
       <h3 class="sec">What this channel is for</h3>
-      ${mgr ? `<textarea id="ctx" class="in ctx-in" rows="4" maxlength="2000" placeholder="Its purpose, who it's for, what's in and out of scope, constraints the ideas must respect (budget, tools, deadlines)…">${esc(form.ctx != null ? form.ctx : c.context || "")}</textarea>
+      ${mgr ? `<textarea id="ctx" class="in ctx-in" rows="8" maxlength="${S.contextMax}" placeholder="Its purpose, who it's for, what's in and out of scope, constraints the ideas must respect (budget, tools, deadlines)…">${esc(form.ctx != null ? form.ctx : c.context || "")}</textarea>
+        <div class="ctx-meta"><span id="ctxcount">${ctxCount(form.ctx != null ? form.ctx : c.context || "")}</span></div>
         <div class="acts-row"><button class="sm primary" data-act="ctx-save">Save context</button><span class="hint">Every grill in this channel sends it to the AI, with the channel's other ideas.</span></div>`
         : `<p class="ctx-ro">${c.context ? esc(c.context).replace(/\n/g, "<br>") : "No context yet. Owners and co-owners can add one."}</p>`}
       <h3 class="sec">Members</h3>${rows}${invites}
@@ -1524,11 +1532,13 @@ function clientApp() {
       <div class="srow"><div class="grow"><b>Leave this channel</b><small class="muted">Your posts stay, labelled “former member”. You need a new invite to come back.</small></div>
         <button class="sm danger ${armed === "leave" ? "armed" : ""}" data-act="ch-leave">${armed === "leave" ? "Confirm" : "Leave"}</button></div>
     </div>`;
+    growCtx();
   }
 
   // ---- interactions ----
   document.addEventListener("input", e => {
     if (e.target.id) form[e.target.id] = e.target.value;
+    if (e.target.id === "ctx") { growCtx(); const n = $("#ctxcount"); if (n) n.textContent = ctxCount(e.target.value); }
     if (e.target.id === "cb") {
       e.target.style.height = "auto"; e.target.style.height = Math.min(160, e.target.scrollHeight) + "px";
       const b = $(".composer .send"); if (b) b.disabled = !e.target.value.trim();
@@ -2026,7 +2036,8 @@ html[data-font=serif] .i-body{font-family:var(--serif)}
 .ctx.open p{display:block}
 .ctx .link{margin-top:4px}
 .ctx-add{display:block;width:100%;text-align:left;margin-top:12px;padding:11px 14px;border-radius:14px;border:1.5px dashed var(--rule);color:var(--signal);font-weight:600;font-size:calc(14px * var(--ts))}
-.ctx-in{margin:0 0 4px}
+.ctx-in{margin:0 0 4px;min-height:180px;line-height:1.5}
+.ctx-meta{display:flex;justify-content:flex-end;font-size:calc(12.5px * var(--ts));color:var(--muted);margin:0 2px 4px}
 .ctx-ro{margin:0 0 6px;color:var(--ink-2);line-height:1.5}
 .knows{margin:8px 18px 0;color:var(--muted);font-size:calc(13px * var(--ts))}
 .link.danger{color:var(--danger)}
