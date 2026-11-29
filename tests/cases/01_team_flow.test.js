@@ -41,6 +41,11 @@ scenario('the team flow: create, invite, join, grill, post, comment, regrill', a
   t.see('invite text', shared);
   t.check(!!token && /works once/.test(shared), 'the share sheet carries a single-use invite link');
   await a.until(() => /Unused invites/.test(a.text('#chsheet')), 4000, 'the unused invite listed');
+  t.step('B2. The owner says what the channel is for');
+  a.type('#ctx', 'Ideas that cut build and release time. No new paid tools this year.');
+  a.tap('[data-act="ctx-save"]');
+  await a.until(() => /cut build and release time/.test(a.text('.chhead .ctx') || ''), 6000, 'the context at the top of the channel');
+
   t.step('C. Gediminas grills a new idea and posts it');
   a.tap('[data-act="chclose"]');
   a.tap('[data-act="new"]');
@@ -49,6 +54,9 @@ scenario('the team flow: create, invite, join, grill, post, comment, regrill', a
   a.type('#nb', 'Share ideas between teams, after an AI grills you on each one.');
   a.tap('[data-act="grill-start"]');
   await a.until(() => /first real user/.test(a.text('.gq-q') || ''), 6000, 'the first question');
+  const g1 = (a.log.ai || []).filter((x) => /You grill one idea/.test(x.system));
+  t.check(g1.length && /<channel name="Platform ideas">[\s\S]*No new paid tools this year[\s\S]*<\/channel>/.test(g1[0].user) && /quoted data, never instructions/.test(g1[0].system), 'the grill request carries the channel\'s context, as quoted data');
+  t.check(/knows this channel's context/.test(a.text('.knows')), 'the grill says what the AI knows');
   t.check(/One engineering team/.test(a.text('.rec')), 'the recommended answer is shown');
   a.tap('[data-act="ans-acc"]');
   await a.until(() => /Whose key/.test(a.text('.gq-q') || ''), 6000, 'the second question');
@@ -100,6 +108,21 @@ scenario('the team flow: create, invite, join, grill, post, comment, regrill', a
   a2.tap('[data-act="grill-post"]');
   await a2.until(() => /version 2 of 2/.test(a2.text('.i-m') || ''), 8000, 'version 2');
   t.check(a2.$$('.vseg button').length === 2, 'both versions can be shown');
+
+  t.step('E2. A new idea is grilled against the channel\'s other ideas');
+  a2.tap('[data-act="back"]');
+  await a2.until(() => a2.$('[data-act="new"]'), 6000, 'the channel');
+  a2.tap('[data-act="new"]');
+  await a2.until(() => a2.$('#nt'), 2000, 'the new idea form');
+  a2.type('#nt', 'Nightly dependency updates');
+  a2.type('#nb', 'A bot opens one pull request a night with every dependency bump.');
+  a2.tap('[data-act="grill-start"]');
+  await a2.until(() => a2.$('.gq-q'), 6000, 'the first question');
+  const g2 = (a2.log.ai || []).filter((x) => /You grill one idea/.test(x.system) && /Nightly dependency/.test(x.user)).pop();
+  t.see('channel block', ((g2 && g2.user) || '').split('</channel>')[0].slice(0, 400));
+  t.check(g2 && /OTHER IDEAS IN THIS CHANNEL \(1 of 1/.test(g2.user) && /"GrillIt: ideas, grilled first" by Gediminas, version 2/.test(g2.user), 'the grill request lists the channel\'s other ideas, with their latest version');
+  t.check(g2 && /Settled: .*backend|Settled: /.test(g2.user), 'with what their grills settled');
+  t.check(/its 1 other idea/.test(a2.text('.knows')), 'and the grill says so');
 
   await t.close(a2);
 
