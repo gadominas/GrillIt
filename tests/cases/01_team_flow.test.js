@@ -135,6 +135,21 @@ scenario('the team flow: create, invite, join, grill, post, comment, regrill', a
   a2.tap('[data-act="grill-post"]');
   await a2.until(() => /version 2 of 2/.test(a2.text('.i-m') || ''), 8000, 'version 2');
   t.check(a2.$$('.vseg button').length === 2, 'both versions can be shown');
+  t.step('E1. What changed from v1 to v2');
+  t.see('summary', a2.text('.dsum'));
+  t.check(/Changes from v1/.test(a2.text('.dsum')), 'version 2 says what changed from version 1');
+  t.check(a2.$$('.gi.chgd').length > 0 && /New|Reworded|Changed|Settled/.test(a2.text('.gitems')), 'the grill card marks its new and changed questions (' + a2.$$('.gi.chgd').map((e) => a2.text(e.querySelector('.chg'))).join(', ') + ')');
+  t.check(!a2.$('.gi.removed') && a2.$$('.gitems .gi').length >= 3, 'version 2 keeps version 1\'s decisions: nothing shows as removed (' + a2.$$('.gitems .gi').length + ' on the card)');
+  a2.tap('[data-act="toggle-diff"]');
+  await a2.until(() => !a2.$('.dsum') && !a2.$('ins.d, del.d, .chg'), 2000, 'the highlights gone');
+  const prefSaved = await a2.within(() => a2.log.bridge.some((b) => /"type":"set","k":"showChanges","v":false/.test(decodeURIComponent(b.url))), 3000);
+  t.check(a2.$('[data-act="toggle-diff"]').className.indexOf("on") < 0 && prefSaved, 'Show changes turns them off, and the choice is saved');
+  a2.tap('[data-act="toggle-diff"]');
+  await a2.until(() => a2.$('.dsum'), 2000, 'the highlights back');
+  a2.tap('.vseg [data-v="1"]');
+  await a2.until(() => /First version/.test(a2.text('.vrow')), 2000, 'version 1');
+  t.check(!a2.$('.dsum') && !a2.$('ins.d'), 'version 1 has nothing to compare with, so no highlights');
+  a2.tap('.vseg [data-v="2"]');
 
   t.step('E2. A new idea is grilled against the channel\'s other ideas');
   a2.tap('[data-act="back"]');

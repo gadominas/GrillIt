@@ -23,7 +23,7 @@
  */
 
 // This build's version. When releasing, bump it and add a matching entry to releases.json.
-const VERSION = '1.3.0';
+const VERSION = '1.4.0';
 const APP_ID = 'grillit';   // unique per app, never changes
 const REPO_RAW = 'https://raw.githubusercontent.com/gadominas/GrillIt/main/';
 const SCRIPT_FILE = 'GrillIt.js';   // the script's file name in the repository
@@ -620,9 +620,20 @@ function regrillDraft(idea) {
   Object.assign(d, { ideaId: idea.id, version: v.version + 1, prev: { version: v.version, items: (v.card && v.card.items) || [], comments } });
   return d;
 }
+// A regrill's card builds on the previous one: every earlier decision the regrill didn't revisit is carried over, and a
+// question it asked again (the same, or close in wording) replaces the earlier entry. So version n+1's card is the whole picture.
+const qKeyS = q => String(q || "").toLowerCase().replace(/[^\p{L}\p{N} ]/gu, " ").replace(/\s+/g, " ").trim();
+function qSimS(a, b) { const A = new Set(qKeyS(a).split(" ")), B = new Set(qKeyS(b).split(" ")); let n = 0; A.forEach(w => { if (B.has(w)) n++; }); return n / Math.max(1, new Set([...A, ...B]).size); }
+function cardItemsOf(d) {
+  const mine = d.items.map(x => ({ q: x.q, why: x.why, rec: x.rec, a: x.a, src: x.src, branch: x.branch, raisedBy: x.raisedBy || "" }));
+  if (!d.prev) return mine;
+  const kept = (d.prev.items || []).filter(p => !d.items.some(x => qKeyS(x.q) === qKeyS(p.q) || qSimS(x.q, p.q) >= 0.45));
+  return kept.map(p => ({ q: p.q, why: p.why || "", rec: p.rec || "", a: p.a || "", src: p.src, branch: p.branch || "", raisedBy: p.raisedBy || "" })).concat(mine);
+}
 function cardOf(d) {
-  return { items: d.items.map(x => ({ q: x.q, why: x.why, rec: x.rec, a: x.a, src: x.src, branch: x.branch, raisedBy: x.raisedBy || "" })),
-    counts: cardCounts(d.items), provider: PROVIDERS[d.provider || settings.aiProvider] || "", model: d.model || "", summary: d.summary || "" };
+  const items = cardItemsOf(d);
+  return { items,
+    counts: cardCounts(items), provider: PROVIDERS[d.provider || settings.aiProvider] || "", model: d.model || "", summary: d.summary || "" };
 }
 async function postDraft(d, title, body) {
   title = clip(title, 80); body = clip(body, 6000);
@@ -738,7 +749,7 @@ function clientState() {
     cfg: Object.fromEntries(CFG_FLAT.map(d => [d.k, cfg(d.k)])),
     cfgSchema: CONFIG.map(([title, items]) => ({ title, items })),
     settings: {
-      aiProvider: settings.aiProvider, hasKey: !!aiKey(), checkUpdates: settings.checkUpdates !== false,
+      aiProvider: settings.aiProvider, hasKey: !!aiKey(), checkUpdates: settings.checkUpdates !== false, showChanges: settings.showChanges !== false,
       theme: settings.theme, density: settings.density, font: settings.font, textSize: settings.textSize,
       displayName: settings.displayName || "", channel: settings.channel || "",
     },
@@ -787,7 +798,7 @@ async function handle(m) {
   const d = m.id && drafts[m.id];
   switch (m.type) {
     // ── shared: settings, AI configuration, updates ──
-    case "set": if (["theme", "density", "font", "textSize", "checkUpdates"].includes(m.k)) settings[m.k] = m.v; break;
+    case "set": if (["theme", "density", "font", "textSize", "checkUpdates", "showChanges"].includes(m.k)) settings[m.k] = m.v; break;
     case "state": return push();
     case "update-later": pendingUpdate = null; snoozeUpdate(); return;   // asked again in 2 days
     case "update-now": {
@@ -1270,7 +1281,8 @@ function clientApp() {
           <small>${t[1]}</small></button>`).join("")}</div></div>
       <div class="lk-row"><span class="lk-l">Layout</span>${segRow("density", [["comfortable", "Comfortable"], ["compact", "Compact"], ["tiny", "Tiny"]])}</div>
       <div class="lk-row"><span class="lk-l">Text size</span>${segRow("textSize", [[0.92, "Small"], [1, "Default"], [1.12, "Large"], [1.25, "Larger"]])}</div>
-      <div class="lk-row"><span class="lk-l">Headline font</span>${segRow("font", [["sans", "Sans serif"], ["serif", "Serif"]])}</div>`;
+      <div class="lk-row"><span class="lk-l">Headline font</span>${segRow("font", [["sans", "Sans serif"], ["serif", "Serif"]])}</div>
+      <div class="srow"><div class="grow"><b>Show changes between versions</b><small class="muted">Highlight what each version of an idea added, removed or reworded</small></div><button class="switch ${S.settings.showChanges !== false ? "on" : ""}" data-act="toggle-diff" aria-label="Show changes between versions"></button></div>`;
   }
 
   // ---- bridge → Scriptable (queued so rapid taps aren't lost) ----
@@ -1470,12 +1482,89 @@ function clientApp() {
   }
   const SRC_L = { own: "Author’s answer", accepted: "✦ AI recommendation accepted", open: "Left open" };
   const countsHTML = (n, cls = "") => `<div class="counts ${cls}"><span class="pill own"><b>${n.own || 0}</b> own</span><span class="pill acc"><b>${n.accepted || 0}</b> accepted</span><span class="pill open"><b>${n.open || 0}</b> open</span></div>`;
-  function itemHTML(x) {
-    return `<div class="gi ${x.src}"><div class="gi-k">${esc(x.branch || "General")}${x.raisedBy ? ` · raised by ${esc(x.raisedBy)}` : ""}<span class="src ${x.src}">${SRC_L[x.src] || ""}</span></div>
-      <b class="gi-q">${esc(x.q)}</b>${x.src === "open" ? `<p class="gi-a muted">Not settled yet${x.rec ? ` — AI suggested: ${esc(x.rec)}` : ""}</p>` : `<p class="gi-a">${esc(x.a)}</p>`}</div>`;
+  function itemHTML(x, d) {
+    const badge = !d ? "" : d.kind === "new" ? `<span class="chg a">New</span>` : d.kind === "reworded" ? `<span class="chg m">Reworded</span>` : `<span class="chg m">${d.settled ? "Settled" : "Changed"}</span>`;
+    const before = !d || d.kind === "new" ? "" : [d.oldQ ? `Asked before as <del class="d">${esc(d.oldQ)}</del>` : "", d.oldSrc ? `Before: ${d.oldSrc === "open" ? "left open" : `<del class="d">${esc(d.oldA || "")}</del>`}` : ""].filter(Boolean).join("<br>");
+    return `<div class="gi ${x.src} ${d ? "chgd " + d.kind : ""}"><div class="gi-k">${esc(x.branch || "General")}${x.raisedBy ? ` · raised by ${esc(x.raisedBy)}` : ""}${badge}<span class="src ${x.src}">${SRC_L[x.src] || ""}</span></div>
+      <b class="gi-q">${esc(x.q)}</b>${x.src === "open" ? `<p class="gi-a muted">Not settled yet${x.rec ? ` — AI suggested: ${esc(x.rec)}` : ""}</p>` : `<p class="gi-a">${esc(x.a)}</p>`}${before ? `<p class="gi-was">${before}</p>` : ""}</div>`;
   }
-  function cardItems(items) {   // open items first: they tell the team where to push
-    return items.filter(x => x.src === "open").concat(items.filter(x => x.src !== "open")).map(itemHTML).join("");
+  function cardItems(items, diff) {   // open items first: they tell the team where to push
+    const order = items.filter(x => x.src === "open").concat(items.filter(x => x.src !== "open"));
+    return order.map(x => itemHTML(x, diff && diff.of.get(x))).join("") + (diff && diff.removed.length
+      ? `<div class="gi-gone"><b>Removed from the card</b>${diff.removed.map(x => `<div class="gi removed"><div class="gi-k">${esc(x.branch || "General")}<span class="chg r">Removed</span></div><b class="gi-q"><del class="d">${esc(x.q)}</del></b></div>`).join("")}</div>` : "");
+  }
+
+  // ---- what changed between two versions of an idea: the title, the text word by word, and the grill card ----
+  const toks = t => String(t || "").match(/\n|[^\S\n]+|[^\s]+/g) || [];
+  function diffWords(a, b) {   // LCS on words and spaces; [{op: "=" | "+" | "-", s}]
+    const A = toks(a), B = toks(b), n = A.length, m = B.length;
+    if (!n || !m || n * m > 4e6) return [{ op: "-", s: A.join("") }, { op: "+", s: B.join("") }].filter(x => x.s);
+    const W = m + 1, L = new Uint16Array((n + 1) * W);
+    for (let i = n - 1; i >= 0; i--) for (let j = m - 1; j >= 0; j--)
+      L[i * W + j] = A[i] === B[j] ? L[(i + 1) * W + j + 1] + 1 : Math.max(L[(i + 1) * W + j], L[i * W + j + 1]);
+    const out = [], push = (op, t) => { const l = out[out.length - 1]; if (l && l.op === op) l.s += t; else out.push({ op, s: t }); };
+    let i = 0, j = 0;
+    while (i < n && j < m) {
+      if (A[i] === B[j]) { push("=", A[i]); i++; j++; }
+      else if (L[(i + 1) * W + j] >= L[i * W + j + 1]) push("-", A[i++]);
+      else push("+", B[j++]);
+    }
+    while (i < n) push("-", A[i++]);
+    while (j < m) push("+", B[j++]);
+    // a lone space between two changes reads as part of them: fold it in, so edits show as phrases, not confetti
+    const clean = [];
+    for (let k = 0; k < out.length; k++) {
+      const x = out[k], prev = out[k - 1], next = out[k + 1];
+      if (x.op === "=" && /^[^\S\n]+$/.test(x.s) && prev && next && prev.op !== "=" && next.op !== "=") { clean.push({ op: "-", s: x.s }, { op: "+", s: x.s }); continue; }
+      clean.push(x);
+    }
+    const merged = [];   // regroup: all removals of a run before all its additions
+    for (let k = 0; k < clean.length;) {
+      if (clean[k].op === "=") { merged.push(clean[k++]); continue; }
+      let d = "", a = "";
+      while (k < clean.length && clean[k].op !== "=") { if (clean[k].op === "-") d += clean[k].s; else a += clean[k].s; k++; }
+      if (d) merged.push({ op: "-", s: d }); if (a) merged.push({ op: "+", s: a });
+    }
+    return merged;
+  }
+  const words = t => (String(t).match(/[^\s]+/g) || []).length;
+  function diffHTML(ops) {
+    const h = t => esc(t).replace(/\n/g, "<br>");
+    const wrap = (t, tag) => t.split("\n").map(x => x.trim() ? `<${tag} class="d">${esc(x)}</${tag}>` : esc(x)).join("<br>");   // line breaks stay outside the marks
+    return ops.map(o => o.op === "=" ? h(o.s) : o.op === "+" ? wrap(o.s, "ins") : `<del class="d">${esc(o.s.replace(/\n+/g, " ").trim())}</del>${/\s$/.test(o.s) ? " " : ""}`).join("");
+  }
+  const qKey = q => String(q || "").toLowerCase().replace(/[^\p{L}\p{N} ]/gu, " ").replace(/\s+/g, " ").trim();
+  function qSim(a, b) { const A = new Set(qKey(a).split(" ")), B = new Set(qKey(b).split(" ")); let n = 0; A.forEach(w => { if (B.has(w)) n++; }); return n / Math.max(1, new Set([...A, ...B]).size); }
+  function diffCard(prevItems, items) {
+    const of = new Map(), left = prevItems.slice(), take = p => left.splice(left.indexOf(p), 1);
+    const rest = [];
+    items.forEach(x => { const p = left.find(y => qKey(y.q) === qKey(x.q)); if (p) { take(p); of.set(x, compare(p, x, false)); } else rest.push(x); });
+    rest.forEach(x => {   // asked again in other words: the closest leftover question, if close enough
+      let best = null, bs = 0; left.forEach(y => { const v = qSim(y.q, x.q); if (v > bs) { bs = v; best = y; } });
+      if (best && bs >= 0.45) { take(best); of.set(x, compare(best, x, true)); } else of.set(x, { kind: "new" });
+    });
+    return { of, removed: left };
+  }
+  function compare(p, x, reworded) {
+    const was = p.src !== x.src || (x.src !== "open" && (p.a || "") !== (x.a || ""));
+    if (!reworded && !was) return null;
+    return { kind: reworded ? "reworded" : "changed", oldQ: reworded ? p.q : "", oldSrc: was ? p.src : "", oldA: was ? p.a : "", settled: p.src === "open" && x.src !== "open" };
+  }
+  function versionDiff(p, v) {
+    const ops = diffWords(p.body, v.body), card = diffCard((p.card || {}).items || [], (v.card || {}).items || []);
+    let added = 0, removed = 0; ops.forEach(o => { if (o.op === "+") added += words(o.s); if (o.op === "-") removed += words(o.s); });
+    const ks = [...card.of.values()].filter(Boolean);
+    return { prev: p, renamed: p.title !== v.title, ops, card, added, removed,
+      nNew: ks.filter(k => k.kind === "new").length, nRe: ks.filter(k => k.kind === "reworded").length,
+      nSettled: ks.filter(k => k.settled).length, nChanged: ks.filter(k => k.kind === "changed" && !k.settled).length, nGone: card.removed.length };
+  }
+  function diffSummary(d) {
+    const bits = [];
+    if (d.renamed) bits.push("renamed");
+    if (d.added || d.removed) bits.push(`<span class="d-n"><ins class="d">+${d.added}</ins> <del class="d">−${d.removed}</del> words</span>`);
+    const n = (k, one, many) => k ? `${k} ${k === 1 ? one : many}` : "";
+    [n(d.nNew, "new question", "new questions"), n(d.nRe, "reworded", "reworded"), n(d.nSettled, "settled", "settled"), n(d.nChanged, "answer changed", "answers changed"), n(d.nGone, "removed", "removed")].forEach(b => b && bits.push(b));
+    return `<div class="dsum"><b>Changes from v${d.prev.version}</b>${bits.length ? bits.join(" · ") : "nothing in the text or the card"}</div>`;
   }
   const val = id => form[id] != null ? form[id] : "";
 
@@ -1543,21 +1632,25 @@ function clientApp() {
     const vs = i.versions || [], vn = ideaVer[i.id] || (vs[0] && vs[0].version), v = vs.find(x => x.version === vn) || vs[0];
     if (!v) return `<div class="empty"><p>This idea has no versions.</p></div>`;
     const card = v.card || { items: [], counts: {} };
-    const verSeg = vs.length > 1 ? `<div class="seg vseg">${vs.slice().reverse().map(x => `<button class="${x.version === v.version ? "on" : ""}" data-act="ver" data-v="${x.version}">v${x.version}</button>`).join("")}</div>` : "";
+    const prev = vs.filter(x => x.version < v.version).sort((a, b) => b.version - a.version)[0];
+    const showD = S.settings.showChanges !== false, d = prev && showD ? versionDiff(prev, v) : null;
+    const verSeg = vs.length > 1 ? `<div class="vrow"><div class="seg vseg">${vs.slice().reverse().map(x => `<button class="${x.version === v.version ? "on" : ""}" data-act="ver" data-v="${x.version}">v${x.version}</button>`).join("")}</div>
+      ${prev ? `<label class="dtog"><span>Show changes</span><button class="switch ${showD ? "on" : ""}" data-act="toggle-diff" aria-label="Show changes from v${prev.version}"></button></label>` : `<span class="muted dfirst">First version</span>`}</div>${d ? diffSummary(d) : ""}` : "";
     const comments = (i.comments || []).map(cm => `<div class="cmt"><div class="cmt-h"><b>${esc(cm.authorName)}${cm.authorFormer ? " <i>(former member)</i>" : ""}</b><small class="muted">on v${cm.version} · ${rel(cm.createdAt)}</small>
         ${cm.canDelete ? `<button class="link small danger ${armed === "cd" + cm.id ? "armed" : ""}" data-act="comment-del" data-v="${esc(cm.id)}">${armed === "cd" + cm.id ? "Confirm" : "Delete"}</button>` : ""}</div>
         <p>${esc(cm.body).replace(/\n/g, "<br>")}</p></div>`).join("");
     const regrill = i.mine ? (S.settings.hasKey ? `<button class="sm primary" data-act="regrill">↻ Regrill</button>` : `<button class="sm" data-act="aiopen">Regrill needs an AI key</button>`) : "";
     const del = i.canDelete ? `<button class="sm danger ${armed === "di" ? "armed" : ""}" data-act="idea-del">${armed === "di" ? "Confirm delete" : "Delete idea"}</button>` : "";
     return `<article class="idea">
-      <h2 class="i-t">${esc(v.title)}</h2>
+      <h2 class="i-t">${d && d.renamed ? `<ins class="d">${esc(v.title)}</ins>` : esc(v.title)}</h2>
+      ${d && d.renamed ? `<p class="d-was">Renamed from <del class="d">${esc(d.prev.title)}</del></p>` : ""}
       <p class="i-m muted">${esc(i.authorName)}${i.authorFormer ? " (former member)" : ""} · version ${v.version} of ${vs.length} · ${rel(v.createdAt)}</p>
       ${verSeg}
-      <div class="i-body">${paras(v.body)}</div>
+      ${d && (d.added || d.removed) ? `<div class="i-body d-body">${diffHTML(d.ops)}</div>` : `<div class="i-body">${paras(v.body)}</div>`}
       ${v.rewritten ? `<p class="ai-note">✦ AI write-up by ${esc(card.provider || "AI")} from the author's answers, edited by the author</p>` : ""}
       <section class="gcard"><div class="gc-h"><b>Grill card</b><small class="muted">✦ grilled by ${esc(card.provider || "AI")}${card.model ? " · " + esc(card.model) : ""}</small></div>
         ${countsHTML(card.counts || {})}${card.summary ? `<p class="note">${esc(card.summary)}</p>` : ""}
-        <div class="gitems">${cardItems(card.items || []) || `<p class="muted">No questions on this version.</p>`}</div></section>
+        <div class="gitems">${cardItems(card.items || [], d && d.card) || `<p class="muted">No questions on this version.</p>`}</div></section>
       <div class="i-acts"><div class="vote"><button class="vb ${i.myVote === 1 ? "on" : ""}" data-act="vote" data-v="1" aria-label="Vote up">${UP}</button><b>${i.votes || 0}</b><button class="vb ${i.myVote === -1 ? "on" : ""}" data-act="vote" data-v="-1" aria-label="Vote down">${DOWN}</button></div>
         <div class="grow"></div>${regrill}${del}</div>
       <h3 class="lh">Comments</h3>
@@ -1789,7 +1882,8 @@ function clientApp() {
         const k = t.dataset.k, val2 = k === "textSize" ? +v : v;
         look[k] = val2; applyLook(); send("set", { k, v: val2 }); render(); renderCfg(); break;
       }
-      case "toggle": S.settings[v] = !S.settings[v]; send("set", { k: v, v: S.settings[v] }); renderCfg(); break;
+      case "toggle": S.settings[v] = !S.settings[v]; send("set", { k: v, v: S.settings[v] }); renderCfg(); render(); break;
+      case "toggle-diff": S.settings.showChanges = S.settings.showChanges === false; send("set", { k: "showChanges", v: S.settings.showChanges }); render(); renderCfg(); break;
       case "aiopen": aiOpen = true; renderAI(); send("state", {}); break;   // fresh token counts
       case "cfgopen": cfgOpen = true; renderCfg(); break;
       case "cfgclose": cfgOpen = false; cfgArmed = false; bpOpen = null; renderBp(); renderCfg(); break;
@@ -2190,6 +2284,27 @@ html[data-font=serif] .i-body{font-family:var(--serif)}
 .ctx-meta{display:flex;justify-content:flex-end;font-size:calc(12.5px * var(--ts));color:var(--muted);margin:0 2px 4px}
 .ctx-ro{margin:0 0 6px;color:var(--ink-2);line-height:1.5}
 .knows{margin:8px 18px 0;color:var(--muted);font-size:calc(13px * var(--ts))}
+/* What changed between versions: added green, removed struck red; readable on every palette */
+ins.d{background:rgba(34,197,94,.22);color:inherit;text-decoration:none;border-radius:4px;padding:0 1px;-webkit-box-decoration-break:clone;box-decoration-break:clone}
+del.d{background:rgba(239,68,68,.16);color:var(--ink-2);text-decoration:line-through;text-decoration-color:rgba(220,38,38,.75);border-radius:4px;padding:0 1px;-webkit-box-decoration-break:clone;box-decoration-break:clone}
+.vrow{display:flex;align-items:center;justify-content:space-between;gap:10px;margin:10px 0 0;flex-wrap:wrap}
+.vrow .vseg{margin:0}
+.dtog{display:flex;align-items:center;gap:8px;font-size:calc(13.5px * var(--ts));color:var(--ink-2);font-weight:600}
+.dfirst{font-size:calc(13px * var(--ts))}
+.dsum{margin:10px 0 0;padding:10px 12px;border-radius:12px;background:var(--sheet);border:1px solid var(--rule);font-size:calc(13.5px * var(--ts));color:var(--ink-2);line-height:1.6}
+.dsum b{display:block;color:var(--ink);font-size:calc(12.5px * var(--ts));margin-bottom:2px}
+.d-was{margin:4px 0 0;font-size:calc(13.5px * var(--ts));color:var(--muted)}
+.d-body{white-space:normal;line-height:1.65}
+.chg{display:inline-block;margin-left:8px;font-size:calc(11px * var(--ts));font-weight:700;border-radius:99px;padding:1px 8px;vertical-align:1px}
+.chg.a{background:rgba(34,197,94,.2);color:#15803D}.chg.m{background:rgba(245,158,11,.22);color:#B45309}.chg.r{background:rgba(239,68,68,.16);color:#B91C1C}
+html[data-theme="night"] .chg.a,html[data-theme="slate"] .chg.a{color:#86EFAC}html[data-theme="night"] .chg.m,html[data-theme="slate"] .chg.m{color:#FCD34D}html[data-theme="night"] .chg.r,html[data-theme="slate"] .chg.r{color:#FCA5A5}
+@media (prefers-color-scheme:dark){html[data-theme="auto"] .chg.a{color:#86EFAC}html[data-theme="auto"] .chg.m{color:#FCD34D}html[data-theme="auto"] .chg.r{color:#FCA5A5}}
+.gi.chgd,.gi.removed{padding-left:12px}
+.gi.chgd.new{box-shadow:inset 3px 0 0 rgba(34,197,94,.8)}.gi.chgd.reworded,.gi.chgd.changed{box-shadow:inset 3px 0 0 rgba(245,158,11,.8)}
+.gi-was{margin:6px 0 0;font-size:calc(13px * var(--ts));color:var(--muted);line-height:1.5}
+.gi-gone{margin-top:14px}
+.gi-gone>b{display:block;font-size:calc(12.5px * var(--ts));color:var(--muted);margin:0 0 6px}
+.gi.removed{opacity:.8;box-shadow:inset 3px 0 0 rgba(239,68,68,.7)}
 /* Always portrait: sideways, the page turns the other way and the body becomes its scroller (the <head> script sets data-rot) */
 html[data-rot]{overflow:hidden;height:100%}
 html[data-rot] body{position:fixed;top:0;left:0;width:100vh;height:100vw;overflow-x:hidden;overflow-y:auto;-webkit-overflow-scrolling:touch;transform-origin:0 0}
