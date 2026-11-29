@@ -102,6 +102,11 @@ ok((await call("POST", "/join", { token: inv2, displayName: "Eve" }, secret(C)))
 // 1.1.0: channel context and the brief the AI grills against
 ok((await call("PATCH", `/channels/${ch}`, { context: "Ideas that cut build and release time. Budget: no new paid tools this year." }, secret(B))).s === 200, "the owner sets the channel's context");
 ok((await call("PATCH", `/channels/${ch}`, { context: "hijack" }, secret(C))).s === 403, "an outsider can't");
+{ const long = "x".repeat(7990) + "THE-END", r = (await call("PATCH", `/channels/${ch}`, { context: long }, secret(B))).j;
+  ok(r.context.length === 7997 && r.context.endsWith("THE-END") && r.contextLimit === 8000, "a context of 8,000 characters is kept whole, and the answer says so");
+  const over = (await call("PATCH", `/channels/${ch}`, { context: "y".repeat(9000) }, secret(B))).j;
+  ok(over.context.length === 8000, "a longer one is cut at 8,000"); }
+await call("PATCH", `/channels/${ch}`, { context: "Ideas that cut build and release time. Budget: no new paid tools this year." }, secret(B));
 ok((await call("GET", "/me/channels", null, secret(B))).j.channels[0].context.startsWith("Ideas that cut build"), "the channel list carries the context");
 const second = (await call("POST", `/channels/${ch}/ideas`, { title: "Nightly dependency updates", body: "A bot opens one PR a night with every dependency bump.", card: card(3) }, secret(B))).j.idea.id;
 const brief = (await call("GET", `/channels/${ch}/brief?limit=40&chars=20&exclude=${second}`, null, secret(B))).j;

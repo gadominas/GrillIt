@@ -3,8 +3,8 @@
 // or a grill session: grilling runs on each member's iPhone, and only the finished post and its card arrive here.
 // Device secrets, invite tokens and creator codes are stored only as SHA-256 hashes.
 
-const VERSION = "1.1.0";
-const LIMIT = { title: 80, body: 6000, comment: 2000, name: 60, displayName: 40, field: 1200, items: 60, context: 2000 };
+const VERSION = "1.1.1";
+const LIMIT = { title: 80, body: 6000, comment: 2000, name: 60, displayName: 40, field: 1200, items: 60, context: 8000 };
 
 const json = (o, s = 200) => new Response(JSON.stringify(o), { status: s, headers: { "Content-Type": "application/json; charset=utf-8", "Cache-Control": "no-store" } });
 const fail = (msg, s = 400) => json({ error: msg }, s);
@@ -156,7 +156,7 @@ async function route(req, env, dev, url) {
       if (b.context !== undefined) { sets.push("context = ?"); args.push(clip(b.context, LIMIT.context)); }
       if (!sets.length) return fail("Nothing to change");
       await env.DB.prepare(`UPDATE channels SET ${sets.join(", ")} WHERE id = ?`).bind(...args, chId).run();
-      return json({ ok: true });
+      return json({ ok: true, contextLimit: LIMIT.context, context: b.context !== undefined ? clip(b.context, LIMIT.context) : undefined });   // the app compares, to warn when an older server cut it
     }
     // Everything the AI needs to grill an idea in this channel: its context and the other ideas in it, newest first
     if (M === "GET" && seg[2] === "brief") {
