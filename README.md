@@ -55,7 +55,7 @@ Write the idea down. Answer the AI's hard questions. Post it with its grill card
 </p>
 
 > [!NOTE]
-> Screenshots are rendered from the app's real interface with invented sample data: an invented team on GrillIt's real server code. The video is a real session. It runs the real script in the Scriptable emulator rather than on a phone, with the AI's answers scripted so every recording is the same.
+> Screenshots are rendered from the app's real interface with invented sample data: an invented team on GrillIt's real server code. The video is recorded from the real script in the Scriptable emulator, not on a phone, with the AI's answers scripted so every recording is the same.
 
 ## Highlights
 
