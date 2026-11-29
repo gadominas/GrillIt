@@ -5,6 +5,14 @@ One Cloudflare Worker with a D1 database. It stores channels, members, invites, 
 ## Deploy (once, about 10 minutes)
 
 ```sh
+worker/deploy.sh
+```
+
+The wizard takes nine steps. It signs you in to Cloudflare, creates the D1 database and writes its id into `wrangler.toml`, then applies the schema and deploys. It then generates `ADMIN_TOKEN`, checks `/health` and walks you through the rate-limit rule. It can also issue your first creator code. Each step checks what already exists, so running it again only does what is missing. It asks before rotating the admin token. Your copy of the token and the server address are kept in `worker/.dev.vars`, which git ignores.
+
+To do it by hand instead:
+
+```sh
 cd worker
 npm install -g wrangler            # or use npx wrangler for each command
 wrangler login
