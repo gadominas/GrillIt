@@ -23,7 +23,7 @@
  */
 
 // This build's version. When releasing, bump it and add a matching entry to releases.json.
-const VERSION = '1.0.0';
+const VERSION = '1.0.1';
 const APP_ID = 'grillit';   // unique per app, never changes
 const REPO_RAW = 'https://raw.githubusercontent.com/gadominas/GrillIt/main/';
 const SCRIPT_FILE = 'GrillIt.js';   // the script's file name in the repository
@@ -1653,6 +1653,11 @@ button:focus-visible{outline:2px solid var(--signal);outline-offset:2px;border-r
 .sws{display:flex;gap:12px;overflow-x:auto;scrollbar-width:none;padding:3px 3px 2px}
 .sws::-webkit-scrollbar{display:none}
 .sw{display:flex;flex-direction:column;align-items:center;gap:5px;flex:none}
+.sw .prev{position:relative;width:50px;height:50px;border-radius:13px;display:grid;place-items:center;border:1px solid rgba(127,127,127,.35);font:700 18px/1 var(--display)}
+.sw .prev i{position:absolute;right:6px;bottom:6px;width:9px;height:9px;border-radius:5px}
+.sw.on .prev{outline:2.5px solid var(--signal);outline-offset:2px}
+.sw small{font-size:12px;color:var(--ink-2)}
+.sw.on small{color:var(--ink);font-weight:600}
 .seg{display:flex;border:1px solid var(--rule);border-radius:9px;overflow:hidden;flex:none;background:var(--sheet)}
 .seg button{font-size:calc(12.5px * var(--ts));padding:6px 10px;color:var(--ink-2);white-space:nowrap}
 .seg button.on{background:var(--ink);color:var(--paper);font-weight:600}

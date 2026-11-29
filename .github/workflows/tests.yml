@@ -7,6 +7,6 @@ on:
   workflow_dispatch:
 jobs:
   tests:
-    uses: gadominas/app-blueprints/.github/workflows/scriptable-tests.yml@testing-v1.2.2
+    uses: gadominas/app-blueprints/.github/workflows/scriptable-tests.yml@testing-v1.2.3
     with:
-      testkit-ref: testing-v1.2.2
+      testkit-ref: testing-v1.2.3
