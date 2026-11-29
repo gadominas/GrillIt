@@ -1,0 +1,17 @@
+{
+  "name": "GrillIt",
+  "appId": "grillit",
+  "script": "GrillIt.js",
+  "releases": [
+    {
+      "version": "1.0.0",
+      "date": "2026-11-29",
+      "title": "Get your ideas grilled",
+      "highlights": [
+        { "icon": "🔥", "title": "Grilled before it's posted", "text": "AI asks one hard question at a time, each with a recommended answer you accept, replace or leave open." },
+        { "icon": "👥", "title": "Ideas channels", "text": "Create a channel with a creator code, invite your team with single-use links, comment and vote." },
+        { "icon": "↻", "title": "Regrill with your team", "text": "Comments become questions on the next grill; every regrill is a new version with its own card." }
+      ]
+    }
+  ]
+}
