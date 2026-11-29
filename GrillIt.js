@@ -23,7 +23,7 @@
  */
 
 // This build's version. When releasing, bump it and add a matching entry to releases.json.
-const VERSION = '1.1.1';
+const VERSION = '1.1.2';
 const APP_ID = 'grillit';   // unique per app, never changes
 const REPO_RAW = 'https://raw.githubusercontent.com/gadominas/GrillIt/main/';
 const SCRIPT_FILE = 'GrillIt.js';   // the script's file name in the repository
@@ -1031,7 +1031,7 @@ function clientApp() {
   const ideaVer = {};         // version shown per idea
   let newOpen = false, answerOpen = false, armed = null, members = {}, chOpen = null, ctxOpen = false;
   const ctxCount = t => `${String(t).length.toLocaleString()} of ${(S.contextMax || 8000).toLocaleString()} characters`;
-  const growCtx = () => { const x = $("#ctx"); if (x) { x.style.height = "auto"; x.style.height = Math.min(innerHeight * 0.6, Math.max(180, x.scrollHeight + 2)) + "px"; } };
+  const growCtx = () => { const x = $("#ctx"); if (x) { x.style.height = "auto"; x.style.height = Math.min(innerHeight * 0.6, Math.max(220, x.scrollHeight + 2)) + "px"; } };
   const $ = s => document.querySelector(s);
   const esc = s => String(s == null ? "" : s).replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
   const DAY = 864e5;
@@ -1299,7 +1299,7 @@ function clientApp() {
     S = st;
     aiLoading.clear();
     if (nav.screen === "feed" && !chOf(nav.ch)) nav = { screen: "channels" };
-    render(); renderAI(); renderCfg(); renderCh();
+    render(); renderAI(); renderCfg(); renderCh(); if (ctxEdit && document.activeElement && document.activeElement.id !== "ctx") renderCtx();
   };
   window.onNav = n => {
     nav = n || { screen: "channels" };
@@ -1349,7 +1349,7 @@ function clientApp() {
     const t = $("#toast"); t.textContent = msg; t.classList.add("on");
     clearTimeout(window.__tt); window.__tt = setTimeout(() => t.classList.remove("on"), 3200);
   };
-  const lockBody = () => document.body.classList.toggle("locked", aiOpen || cfgOpen || !!chOpen);
+  const lockBody = () => document.body.classList.toggle("locked", aiOpen || cfgOpen || !!chOpen || !!ctxEdit);
 
   // ---- icons ----
   const BACK = `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg>`;
@@ -1386,7 +1386,7 @@ function clientApp() {
       const back = nav.screen === "feed" ? ["channels", "Channels"] : ["feed", c.name || "Channel"];
       left = `<button class="backbtn" data-act="back" data-v="${back[0]}">${BACK}<span>${esc(back[1])}</span></button>`;
     }
-    const chBtn = nav.screen === "feed" ? `<button class="icon" data-act="chsettings" aria-label="Channel members and invites">${PEOPLE}</button>` : "";
+    const chBtn = nav.screen === "feed" ? `<button class="icon" data-act="chsettings" aria-label="Channel settings: context, members and invites">${PEOPLE}</button>` : "";
     top.innerHTML = `<div class="tb"><div class="tb-l">${left}</div><div class="tb-a">${chBtn}
       <button class="icon" data-act="cfgopen" aria-label="Settings">${window.__SETTINGS}</button>
       ${nav.screen === "grill" ? "" : `<button class="icon rf-spin" data-act="refresh" aria-label="Refresh">${window.__REFRESH}</button>`}</div></div>`;
@@ -1411,7 +1411,7 @@ function clientApp() {
     const seen = (S.prevSeen || {})[nav.ch] || 0;
     const ctx = (c.context || "").trim();
     const head = `<div class="chhead"><h2>${esc(c.name)}</h2><small class="muted">${ROLE[c.role] || "Member"} · ${c.memberCount || 1} member${c.memberCount === 1 ? "" : "s"}</small>
-      ${ctx ? `<div class="ctx ${ctxOpen ? "open" : ""}"><p>${esc(ctx).replace(/\n/g, "<br>")}</p><button class="link small" data-act="ctx-more" hidden>${ctxOpen ? "Less" : "More"}</button></div>`
+      ${ctx ? `<div class="ctx ${ctxOpen ? "open" : ""}"><div class="ctx-h"><b>What this channel is for</b>${canManage(c) ? `<button class="link small" data-act="ctx-edit">Edit</button>` : ""}</div><p>${esc(ctx).replace(/\n/g, "<br>")}</p><button class="link small" data-act="ctx-more" hidden>${ctxOpen ? "Less" : "More"}</button></div>`
         : canManage(c) ? `<button class="ctx-add" data-act="ctx-edit">Say what this channel is for: the AI holds every idea to it</button>` : ""}</div>`;
     const newBtn = S.settings.hasKey
       ? (newOpen ? "" : `<button class="primary block" data-act="new">🔥 New idea</button>`)
@@ -1507,6 +1507,23 @@ function clientApp() {
     const cx = el.querySelector(".ctx"); if (cx) { const p = cx.querySelector("p"), b = cx.querySelector("[data-act=ctx-more]"); if (b) b.hidden = !ctxOpen && p.scrollHeight <= p.clientHeight + 1; }   // "More" only when the context is clipped
   }
 
+  // ---- what the channel is for: its own sheet, opened from the channel page and from the channel's settings ----
+  let ctxEdit = null;
+  function renderCtx() {
+    const el = $("#ctxsheet");
+    el.classList.toggle("open", !!ctxEdit); lockBody();
+    if (!ctxEdit) return;
+    const c = chOf(ctxEdit) || {}, v = form.ctx != null ? form.ctx : c.context || "";
+    if (!canManage(c)) { ctxEdit = null; return renderCtx(); }
+    el.innerHTML = `<div class="sh-head"><h2>What it's for</h2><button class="link" data-act="ctx-close">Cancel</button></div><div class="sh-body">
+      <p class="hint">${esc(c.name || "This channel")}: its purpose, who it's for, what's in and out of scope, and the constraints ideas must respect. Every grill here sends it to the AI, with the channel's other ideas, and everyone in the channel sees it.</p>
+      <textarea id="ctx" class="in ctx-in" rows="10" maxlength="${S.contextMax}" placeholder="e.g. Ideas that make our platform teams faster. Pilots run inside one quarter. No new paid tools this year.">${esc(v)}</textarea>
+      <div class="ctx-meta"><span id="ctxcount">${ctxCount(v)}</span></div>
+      <div class="acts-row"><button class="primary" data-act="ctx-save">Save context</button>${c.context ? `<button class="sm danger ${armed === "ctxclear" ? "armed" : ""}" data-act="ctx-clear">${armed === "ctxclear" ? "Confirm" : "Remove"}</button>` : ""}</div>
+    </div>`;
+    growCtx();
+  }
+
   // ---- channel members sheet ----
   function renderCh() {
     const el = $("#chsheet");
@@ -1523,10 +1540,8 @@ function clientApp() {
       ${mgr ? `<div class="acts-row"><button class="primary" data-act="ch-invite">Invite someone</button><button class="sm" data-act="ch-rename">Rename</button></div>
         <p class="hint">Each invite link works once, for one person. Send it any way you like; it opens GrillIt and joins this channel.</p>` : `<p class="hint">Only the owner and co-owners can invite people.</p>`}
       <h3 class="sec">What this channel is for</h3>
-      ${mgr ? `<textarea id="ctx" class="in ctx-in" rows="8" maxlength="${S.contextMax}" placeholder="Its purpose, who it's for, what's in and out of scope, constraints the ideas must respect (budget, tools, deadlines)…">${esc(form.ctx != null ? form.ctx : c.context || "")}</textarea>
-        <div class="ctx-meta"><span id="ctxcount">${ctxCount(form.ctx != null ? form.ctx : c.context || "")}</span></div>
-        <div class="acts-row"><button class="sm primary" data-act="ctx-save">Save context</button><span class="hint">Every grill in this channel sends it to the AI, with the channel's other ideas.</span></div>`
-        : `<p class="ctx-ro">${c.context ? esc(c.context).replace(/\n/g, "<br>") : "No context yet. Owners and co-owners can add one."}</p>`}
+      <p class="ctx-ro">${c.context ? esc(c.context).replace(/\n/g, "<br>") : mgr ? "Nothing yet. Say what it's for, and every grill here holds ideas to it." : "No context yet. Owners and co-owners can add one."}</p>
+      ${mgr ? `<div class="acts-row"><button class="sm ${c.context ? "" : "primary"}" data-act="ctx-edit">${c.context ? "Edit context" : "Add context"}</button></div>` : ""}
       <h3 class="sec">Members</h3>${rows}${invites}
       <h3 class="sec">Leave</h3>
       <div class="srow"><div class="grow"><b>Leave this channel</b><small class="muted">Your posts stay, labelled “former member”. You need a new invite to come back.</small></div>
@@ -1613,12 +1628,17 @@ function clientApp() {
       case "comment-del": if (armOnce("cd" + v, render)) send("comment-del", { idea: nav.idea, cid: v }); break;
       // channel sheet
       case "chsettings": chOpen = nav.ch; delete form.ctx; delete members[chOpen]; renderCh(); send("members", { ch: chOpen }); break;
-      case "ctx-edit": chOpen = nav.ch; delete form.ctx; delete members[chOpen]; renderCh(); send("members", { ch: chOpen }); setTimeout(() => { const x = $("#ctx"); if (x) x.focus(); }, 350); break;
+      case "ctx-edit": ctxEdit = chOpen || nav.ch; delete form.ctx; renderCtx(); setTimeout(() => { const x = $("#ctx"); if (x) { x.focus(); x.setSelectionRange(x.value.length, x.value.length); } }, 320); break;
+      case "ctx-close": ctxEdit = null; delete form.ctx; armed = null; renderCtx(); break;
+      case "ctx-clear": if (armOnce("ctxclear", renderCtx)) { form.ctx = ""; const b = $('#ctxsheet [data-act="ctx-save"]'); if (b) b.click(); } break;
       case "ctx-more": ctxOpen = !ctxOpen; render(); break;
       case "ctx-save": {
-        const text = (form.ctx != null ? form.ctx : (chOf(chOpen) || {}).context || "").trim();
+        const ch = ctxEdit || chOpen, text = (form.ctx != null ? form.ctx : (chOf(ch) || {}).context || "").trim();
         t.disabled = true; t.textContent = "Saving…";
-        send("ch-context", { ch: chOpen, text }, ok => { t.disabled = false; t.textContent = "Save context"; if (ok) delete form.ctx; });
+        send("ch-context", { ch, text }, ok => {
+          t.disabled = false; t.textContent = "Save context";
+          if (ok) { delete form.ctx; ctxEdit = null; renderCtx(); render(); renderCh(); }
+        });
         break;
       }
       case "chclose": chOpen = null; armed = null; renderCh(); break;
@@ -2036,7 +2056,10 @@ html[data-font=serif] .i-body{font-family:var(--serif)}
 .ctx.open p{display:block}
 .ctx .link{margin-top:4px}
 .ctx-add{display:block;width:100%;text-align:left;margin-top:12px;padding:11px 14px;border-radius:14px;border:1.5px dashed var(--rule);color:var(--signal);font-weight:600;font-size:calc(14px * var(--ts))}
-.ctx-in{margin:0 0 4px;min-height:180px;line-height:1.5}
+.ctx-in{margin:12px 0 4px;min-height:220px;line-height:1.5}
+#ctxsheet{z-index:12}
+.ctx-h{display:flex;align-items:baseline;justify-content:space-between;gap:10px;margin-bottom:4px}
+.ctx-h b{font-size:calc(12.5px * var(--ts));font-weight:600;color:var(--muted)}
 .ctx-meta{display:flex;justify-content:flex-end;font-size:calc(12.5px * var(--ts));color:var(--muted);margin:0 2px 4px}
 .ctx-ro{margin:0 0 6px;color:var(--ink-2);line-height:1.5}
 .knows{margin:8px 18px 0;color:var(--muted);font-size:calc(13px * var(--ts))}
@@ -2090,7 +2113,8 @@ const buildHTML = () => `<!doctype html><html data-theme="${initTheme}" data-fon
 <header id="top"></header>
 <main id="view"><div class="booting" role="status"><span class="busy-dot"></span>Loading your channels…</div></main>
 <p class="ver">GrillIt v${VERSION}</p>
-<div id="chsheet" class="sheet" aria-label="Channel members"></div>
+<div id="chsheet" class="sheet" aria-label="Channel settings"></div>
+<div id="ctxsheet" class="sheet" aria-label="What this channel is for"></div>
 <div id="aisheet" class="sheet" aria-label="AI settings"></div>
 <div id="cfgsheet" class="sheet" aria-label="Settings"></div>
 <div id="bpabout" aria-hidden="true"></div>

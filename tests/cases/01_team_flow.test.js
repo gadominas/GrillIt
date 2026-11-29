@@ -42,11 +42,27 @@ scenario('the team flow: create, invite, join, grill, post, comment, regrill', a
   t.check(!!token && /works once/.test(shared), 'the share sheet carries a single-use invite link');
   await a.until(() => /Unused invites/.test(a.text('#chsheet')), 4000, 'the unused invite listed');
   t.step('B2. The owner says what the channel is for');
+  a.tap('#chsheet [data-act="ctx-edit"]');
+  await a.until(() => a.$('#ctxsheet.open #ctx'), 2000, 'the context editor');
   const LONG = 'Ideas that cut build and release time. No new paid tools this year. ' + 'Constraints and background for the AI. '.repeat(120) + 'Last line of a long context.';
   a.type('#ctx', LONG);
   t.check(/4,\d{3} of 8,000 characters/.test(a.text('#ctxcount')), 'the editor counts characters against 8,000 (' + a.text('#ctxcount') + ')');
   a.tap('[data-act="ctx-save"]');
   await a.until(() => /cut build and release time/.test(a.text('.chhead .ctx') || ''), 6000, 'the context at the top of the channel');
+  t.check(!a.$('#ctxsheet.open'), 'the editor closes once saved');
+
+  t.step('B3. The owner updates it from the channel page');
+  a.tap('[data-act="chclose"]');
+  a.tap('.chhead .ctx [data-act="ctx-edit"]');
+  await a.until(() => a.$('#ctxsheet.open #ctx'), 2000, 'the editor, from the channel page');
+  t.check(a.$('#ctx').value.startsWith('Ideas that cut build'), 'it opens with the current context');
+  a.type('#ctx', LONG.replace('No new paid tools this year.', 'No new paid tools this year, and pilots end within a quarter.'));
+  a.tap('#ctxsheet [data-act="ctx-save"]');
+  await a.until(() => /pilots end within a quarter/.test(a.text('.chhead .ctx') || ''), 6000, 'the updated context on the channel page');
+  const saved = s.sql.prepare("SELECT context FROM channels").get().context;
+  t.check(/pilots end within a quarter/.test(saved) && saved.endsWith('Last line of a long context.'), 'the server has the update, whole');
+  a.tap('[data-act="chsettings"]');
+  await a.until(() => a.$('#chsheet.open [data-act="ch-invite"]'), 4000, 'the channel settings again');
 
   t.step('C. Gediminas grills a new idea and posts it');
   a.tap('[data-act="chclose"]');
