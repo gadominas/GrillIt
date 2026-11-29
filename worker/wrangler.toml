@@ -1,0 +1,12 @@
+# GrillIt server. Deploy: see worker/README.md
+name = "grillit"
+main = "src/index.js"
+compatibility_date = "2026-11-01"
+
+[vars]
+SCRIPT_NAME = "GrillIt"        # the Scriptable script's name: invite links open scriptable:///run/GrillIt
+
+[[d1_databases]]
+binding = "DB"
+database_name = "grillit"
+database_id = "REPLACE-WITH-THE-ID-FROM-wrangler-d1-create"

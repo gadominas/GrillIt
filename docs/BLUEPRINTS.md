@@ -1,0 +1,26 @@
+# Blueprints
+
+This app follows the shared blueprints in https://github.com/gadominas/app-blueprints.
+The script's `BLUEPRINTS` block is the source of truth; this table mirrors it and adds deviations.
+
+| Blueprint | Version | Since app version | Deviations |
+| --- | --- | --- | --- |
+| [stability-patterns](https://github.com/gadominas/app-blueprints/blob/stability-patterns-v1.0.2/blueprints/stability-patterns.md) | 1.0.2 | 1.0.0 | none |
+| [in-app-updates](https://github.com/gadominas/app-blueprints/blob/in-app-updates-v1.1.1/blueprints/in-app-updates.md) | 1.1.1 | 1.0.0 | none |
+| [settings](https://github.com/gadominas/app-blueprints/blob/settings-v2.0.1/blueprints/settings.md) | 2.0.1 | 1.0.0 | App sections are **You** (display name) and **Connection** (server status, device, diagnostics); the server address itself is a `text` tunable in the **Server** group, so it gets Reset like every other tunable |
+| [ai-configuration](https://github.com/gadominas/app-blueprints/blob/ai-configuration-v1.0.2/blueprints/ai-configuration.md) | 1.0.2 | 1.0.0 | No background AI jobs, so **What AI does** is a sentence with no switch. Feature tags: `grill`, `regrill`, `grill-rewrite`, `test` |
+| [launch-screen](https://github.com/gadominas/app-blueprints/blob/launch-screen-v1.0.2/blueprints/launch-screen.md) | 1.0.2 | 1.0.0 | The Pop part is a flame path rather than a circle; the Detail part is the flame's core |
+| [widgets](https://github.com/gadominas/app-blueprints/blob/widgets-v1.2.1/blueprints/widgets.md) | 1.2.1 | 1.0.0 | `widgetModel()` asks the server for at most `widgetFetchBudget` seconds (default 8), like BlogPulse's scan, and never registers the device or writes the app's files |
+| [ai-invitation](https://github.com/gadominas/app-blueprints/blob/ai-invitation-v1.2.2/blueprints/ai-invitation.md) | 1.2.2 | 1.0.0 | `window.canInvite()` holds the invitation while a grill is on screen |
+
+## Recipes
+
+| Recipe | Version | Since app version | Deviations |
+| --- | --- | --- | --- |
+| [safe-startup](https://github.com/gadominas/app-blueprints/blob/main/recipes/safe-startup.md) | 1.1.0 | 1.0.0 | Data files: `cache.json` (what the server last said), `drafts.json` (unfinished grills), `usage.json` |
+| [portable-bridge](https://github.com/gadominas/app-blueprints/blob/main/recipes/portable-bridge.md) | 1.0.0 | 1.0.0 | none |
+| [testing](https://github.com/gadominas/app-blueprints/blob/main/recipes/testing.md) | 1.2.2 | 1.0.0 | The app's service fixture is the real Worker (`worker/src/index.js`) on an in-memory SQLite database |
+
+## Not yet a blueprint
+
+**shared-backend 0.1.0 (draft).** The device secret in the Keychain, one `apiCall` for every server request, single-use invite links that open the app, roles, and the Worker with D1. It isn't in the `BLUEPRINTS` block because app-blueprints doesn't have it yet; GrillIt 1.0.0 is meant to become its reference implementation. Usage analytics is not applied.

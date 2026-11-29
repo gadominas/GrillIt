@@ -1,0 +1,67 @@
+# GrillIt server
+
+One Cloudflare Worker with a D1 database. It stores channels, members, invites, ideas, versions, grill cards, comments and votes. It never sees an AI key or a grill session: grilling runs on each member's iPhone. Device secrets, invite tokens and creator codes are stored only as SHA-256 hashes. The free Workers and D1 plans cover a team many times over.
+
+## Deploy (once, about 10 minutes)
+
+```sh
+cd worker
+npm install -g wrangler            # or use npx wrangler for each command
+wrangler login
+wrangler d1 create grillit         # copy the database_id it prints into wrangler.toml
+wrangler d1 execute grillit --remote --file=schema.sql
+wrangler secret put ADMIN_TOKEN    # a long random string; only you use it, to issue creator codes
+wrangler deploy                    # prints https://grillit.<your-subdomain>.workers.dev
+```
+
+Then, in Cloudflare › Security › WAF › Rate limiting rules, add one rule for `POST /devices` (for example 10 requests a minute per IP): it is the only request that works without a device secret.
+
+Put the Worker's address in GrillIt › Settings › Connection › Server, or set `API.placeholder` in `GrillIt.js` before you release, so your team doesn't have to type it.
+
+## Creator codes
+
+Only someone with a creator code can create a channel. Issue one per person who should host a channel:
+
+```sh
+curl -s -X POST https://grillit.<your-subdomain>.workers.dev/admin/creator-codes \
+  -H "Authorization: Bearer $ADMIN_TOKEN" -H "Content-Type: application/json" \
+  -d '{"note": "Bohdan, platform team"}'
+# → { "code": "…", "link": "https://…/c/…" }   send the link; it works once
+
+curl -s -X POST https://grillit.<your-subdomain>.workers.dev/admin/creator-codes/revoke \
+  -H "Authorization: Bearer $ADMIN_TOKEN" -H "Content-Type: application/json" -d '{"code": "…"}'
+```
+
+## Test
+
+```sh
+node test/run.mjs     # Node 22+: the Worker against a real SQLite database, 39 checks
+```
+
+## API
+
+Every request but `/health`, `/devices`, `/i/…`, `/c/…` and `/admin/…` carries `Authorization: Bearer <device secret>`.
+
+| Method and path | Who | Does |
+| --- | --- | --- |
+| `GET /health` | anyone | `{ ok, version }` |
+| `POST /devices` | anyone | Registers an install from its new secret; stores the hash |
+| `GET /i/<token>`, `GET /c/<code>` | anyone | A page that opens GrillIt with the invite or creator code |
+| `GET /me/channels` | device | My channels with role, counts and the 20 most recent ideas (feeds the widget) |
+| `PATCH /me` | device | My display name, in every channel |
+| `POST /channels` | holder of a creator code | Creates a channel; the caller is owner |
+| `POST /join` | holder of an invite | Joins as member |
+| `PATCH /channels/:id` | owner, co-owner | Rename |
+| `GET /channels/:id/ideas` | member | Ideas, newest first, with card counts, votes and comment counts |
+| `POST /channels/:id/ideas` | member | Version 1 and its grill card; refused without a card |
+| `GET /channels/:id/members` | member | Members; unused invites for owners and co-owners |
+| `POST /channels/:id/invites` | owner, co-owner | A single-use invite link, shown once |
+| `DELETE /channels/:id/invites/:id` | owner, co-owner | Revoke an unused invite |
+| `PATCH /channels/:id/members/:mid` | owner, co-owner; anyone for `me` | `{ role }` or `{ remove: true }`; an owner who leaves hands over to the longest-standing co-owner |
+| `GET /ideas/:id` | member | All versions with cards, and comments |
+| `POST /ideas/:id/versions` | author | A regrill: the next version and its card |
+| `POST /ideas/:id/comments` | member | A comment on the current version |
+| `PUT /ideas/:id/vote` | member | `{ value: 1, -1 or 0 }` |
+| `DELETE /ideas/:id` | author, owner, co-owner | Hard delete: every version, card, comment and vote |
+| `DELETE /comments/:id` | its author, owner, co-owner | Hard delete |
+| `POST /admin/creator-codes`, `…/revoke` | `ADMIN_TOKEN` | Issue or revoke a creator code |

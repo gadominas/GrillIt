@@ -1,0 +1,11 @@
+{
+  "description": "Pitch. Get grilled. Share. An iPhone app for Scriptable where teams share ideas in channels, and AI grills every idea before it's posted.",
+  "homepage": "https://github.com/gadominas/GrillIt#install",
+  "topics": ["scriptable", "scriptable-app", "ios", "iphone", "javascript", "app-blueprints", "ai", "claude", "openai", "cloudflare-workers", "cloudflare-d1", "ideas", "team-collaboration"],
+  "install": {
+    "repo": "gadominas/GrillIt",
+    "branch": "main",
+    "kept": "Your drafts, settings and keys are kept.",
+    "firstRun": "Add your team's server address in Settings › Connection, then a Claude or OpenAI key in Settings › AI settings."
+  }
+}

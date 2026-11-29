@@ -1,0 +1,105 @@
+// End-to-end test of the Worker against a real SQLite database behind a small D1 stand-in (node:sqlite).
+// Run: node worker/test/run.mjs   (Node 22+)
+import { DatabaseSync } from "node:sqlite";
+import { readFileSync } from "node:fs";
+import worker from "../src/index.js";
+
+const sql = new DatabaseSync(":memory:");
+sql.exec(readFileSync(new URL("../schema.sql", import.meta.url), "utf8"));
+const norm = (q) => q;   // D1 and SQLite share ?1 / ? parameters
+const D1 = {
+  prepare(q) {
+    const st = { q, args: [],
+      bind(...a) { st.args = a; return st; },
+      first() { const r = sql.prepare(norm(q)).get(...st.args); return Promise.resolve(r ? { ...r } : null); },
+      all() { return Promise.resolve({ results: sql.prepare(norm(q)).all(...st.args).map((r) => ({ ...r })) }); },
+      run() { const r = sql.prepare(norm(q)).run(...st.args); return Promise.resolve({ meta: { changes: Number(r.changes) } }); },
+    };
+    return st;
+  },
+  async batch(sts) { sql.exec("BEGIN"); try { const out = []; for (const s of sts) out.push(await s.run()); sql.exec("COMMIT"); return out; } catch (e) { sql.exec("ROLLBACK"); throw e; } },
+};
+const env = { DB: D1, ADMIN_TOKEN: "admin-test-token", SCRIPT_NAME: "GrillIt" };
+const BASE = "https://grillit.test";
+let fails = 0, n = 0;
+const ok = (c, what) => { n++; if (!c) { fails++; console.log("✗ " + what); } else console.log("✓ " + what); };
+async function call(method, path, body, secret, extra = {}) {
+  const h = { "Content-Type": "application/json" };
+  if (secret) h.Authorization = "Bearer " + secret;
+  if (extra.admin) h.Authorization = "Bearer " + env.ADMIN_TOKEN;
+  const res = await worker.fetch(new Request(BASE + path, { method, headers: h, body: body ? JSON.stringify(body) : undefined }), env);
+  const t = await res.text();
+  let j = null; try { j = JSON.parse(t); } catch (e) { j = { html: t }; }
+  return { s: res.status, j };
+}
+const secret = (c) => (c.repeat(64));
+async function reg(c) { const r = await call("POST", "/devices", { secret: secret(c) }); return r.j.deviceId; }
+const card = (n = 3) => ({ items: Array.from({ length: n }, (_, i) => ({ q: "Q" + i, rec: "R" + i, a: i === 2 ? "" : "A" + i, src: ["own", "accepted", "open"][i % 3], branch: "Cost" })), counts: { own: 99 }, provider: "Claude", model: "m" });
+
+const A = "a", B = "b", C = "c";
+ok((await call("GET", "/health")).j.ok, "health answers");
+ok(await reg(A) && await reg(B) && await reg(C), "three iPhones register");
+ok((await call("GET", "/me/channels", null, "x".repeat(64))).s === 401, "an unknown secret gets 401");
+ok((await call("POST", "/devices", { secret: "short" })).s === 400, "a short secret is refused");
+
+const code = (await call("POST", "/admin/creator-codes", { note: "Gediminas" }, null, { admin: true })).j;
+ok(code.code && code.link.includes("/c/"), "admin issues a creator code");
+ok((await call("POST", "/admin/creator-codes", {}, secret(A))).s === 403, "a device can't issue creator codes");
+const cr = await call("POST", "/channels", { code: code.code, name: "Platform ideas", displayName: "Gediminas" }, secret(A));
+ok(cr.s === 200 && cr.j.channel.role === "owner", "creator code makes a channel, caller is owner");
+const ch = cr.j.channel.id;
+ok((await call("POST", "/channels", { code: code.code, name: "Again", displayName: "G" }, secret(B))).s === 403, "a creator code works once");
+
+const inv = (await call("POST", `/channels/${ch}/invites`, {}, secret(A))).j;
+ok(/\/i\/[A-Za-z0-9_-]{16,}$/.test(inv.link), "owner makes an invite link");
+const tok = inv.link.split("/i/")[1];
+const page = await call("GET", "/i/" + tok);
+ok(page.j.html && page.j.html.includes("scriptable:///run/GrillIt?invite=" + tok), "the invite link page opens GrillIt");
+const jn = await call("POST", "/join", { token: tok, displayName: "Bohdan" }, secret(B));
+ok(jn.s === 200 && jn.j.channel.role === "member", "invite joins as member");
+ok((await call("POST", "/join", { token: tok, displayName: "Eve" }, secret(C))).s === 403, "an invite works once");
+ok((await call("GET", `/channels/${ch}/ideas`, null, secret(C))).s === 403, "a non-member can't read the channel");
+ok((await call("POST", `/channels/${ch}/invites`, {}, secret(B))).s === 403, "a member can't invite");
+
+ok((await call("POST", `/channels/${ch}/ideas`, { title: "T", body: "B", card: { items: [] } }, secret(B))).s === 400, "an ungrilled post is refused");
+const post = await call("POST", `/channels/${ch}/ideas`, { title: "GrillIt", body: "Share ideas after a grill", card: card(3), rewritten: true }, secret(B));
+ok(post.s === 200 && post.j.idea.id, "a grilled idea is posted");
+const idea = post.j.idea.id;
+const feed = (await call("GET", `/channels/${ch}/ideas`, null, secret(A))).j;
+ok(feed.ideas.length === 1 && feed.ideas[0].counts.own === 1 && feed.ideas[0].counts.open === 1, "feed shows the idea; counts recomputed by the server");
+const mine = (await call("GET", "/me/channels", null, secret(A))).j.channels[0];
+ok(mine.recent[0].id === idea && mine.memberCount === 2 && mine.ideaCount === 1, "channel list carries recent ideas and counts");
+
+ok((await call("POST", `/ideas/${idea}/comments`, { body: "Duplicates the ADR board?" }, secret(A))).s === 200, "owner comments");
+ok((await call("PUT", `/ideas/${idea}/vote`, { value: 1 }, secret(A))).j.votes === 1, "vote up");
+ok((await call("PUT", `/ideas/${idea}/vote`, { value: -1 }, secret(A))).j.votes === -1, "change vote");
+ok((await call("PUT", `/ideas/${idea}/vote`, { value: 0 }, secret(A))).j.votes === 0, "clear vote");
+ok((await call("POST", `/ideas/${idea}/versions`, { title: "x", body: "y", card: card(1) }, secret(A))).s === 403, "only the author regrills");
+const v2 = await call("POST", `/ideas/${idea}/versions`, { title: "GrillIt v2", body: "Sharper", card: card(4) }, secret(B));
+ok(v2.j.version === 2, "regrill posts version 2");
+const full = (await call("GET", `/ideas/${idea}`, null, secret(B))).j.idea;
+ok(full.versions.length === 2 && full.versions[0].version === 2 && full.versions[1].rewritten && full.versions[0].card.items.length === 4, "idea has both versions with cards");
+ok(full.comments[0].version === 1 && full.comments[0].authorName === "Gediminas" && !full.comments[0].canDelete, "comment kept on v1; a member can't delete others' comments");
+ok(full.mine && full.canDelete, "the author may delete their idea");
+
+const mem = (await call("GET", `/channels/${ch}/members`, null, secret(A))).j;
+ok(mem.members.length === 2 && mem.invites.length === 0, "members list; used invites hidden");
+const bob = mem.members.find((x) => !x.you);
+ok((await call("PATCH", `/channels/${ch}/members/${bob.id}`, { role: "coowner" }, secret(A))).s === 200, "owner promotes a co-owner");
+ok((await call("PATCH", `/channels/${ch}/members/me`, { remove: true }, secret(A))).s === 200, "owner leaves; co-owner takes over");
+const after = (await call("GET", "/me/channels", null, secret(B))).j.channels[0];
+ok(after.role === "owner", "the co-owner is now owner");
+const full2 = (await call("GET", `/ideas/${idea}`, null, secret(B))).j.idea;
+ok(full2.comments[0].authorFormer, "a former member's comment stays, labelled");
+const inv2 = (await call("POST", `/channels/${ch}/invites`, {}, secret(B))).j.link.split("/i/")[1];
+const memB = (await call("GET", `/channels/${ch}/members`, null, secret(B))).j;
+ok(memB.invites.length === 1, "unused invite is listed for managers");
+ok((await call("DELETE", `/channels/${ch}/invites/${memB.invites[0].id}`, null, secret(B))).s === 200, "invite revoked");
+ok((await call("POST", "/join", { token: inv2, displayName: "Eve" }, secret(C))).s === 403, "a revoked invite doesn't work");
+ok((await call("DELETE", `/ideas/${idea}`, null, secret(C))).s === 403, "outsiders can't delete");
+ok((await call("DELETE", `/ideas/${idea}`, null, secret(B))).s === 200, "hard delete");
+const left = sql.prepare("SELECT (SELECT COUNT(*) FROM versions) v, (SELECT COUNT(*) FROM grill_cards) g, (SELECT COUNT(*) FROM comments) c, (SELECT COUNT(*) FROM votes) o").get();
+ok(left.v === 0 && left.g === 0 && left.c === 0 && left.o === 0, "nothing of the idea is left");
+ok((await call("PATCH", "/me", { displayName: "Bohdan P." }, secret(B))).s === 200, "rename across channels");
+console.log(`\n${n - fails}/${n} passed`);
+process.exit(fails ? 1 : 0);
