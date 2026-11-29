@@ -1,12 +1,72 @@
-# GrillIt
+<!-- header:start: repo-site/tools/header.js writes this block from docs/site/header.json -->
+<div align="center">
 
-**Pitch. Get grilled. Share.** An iPhone app for [Scriptable](https://scriptable.app) where your team shares ideas in channels, and every idea is grilled by AI before it's posted: one hard question at a time, each with a recommended answer you accept, replace with your own, or leave open. The post carries its grill card, so the team sees what was settled and where to push.
+<a href="#install"><img src="docs/banner.png" width="100%" alt="Two iPhone screens show a question being grilled with a recommended answer and a channel of ideas with their grill-card counts, beside a flame over grill bars."></a>
 
-- **Ideas channels.** Create one with a creator code, invite people with single-use links, comment and vote.
-- **Grilled first.** Claude or OpenAI, with your own key, walks the idea's decision tree. When you finish, it writes the idea up from your answers, and you edit it before posting.
-- **Visible grilling.** Every card shows how many answers were yours, how many were accepted AI recommendations, and how many are open. Open items come first.
-- **Regrill.** Your team's comments come back as questions on the next grill. Each regrill is a new version with its own card; earlier versions stay readable.
-- **Widget.** New ideas across your channels on the Home Screen and Lock Screen.
+<h2>Ideas your team has already pressure-tested</h2>
+
+Write the idea down. Answer the AI's hard questions. Post it with its grill card.
+
+<a href="#install"><img src="docs/button-install.png" height="48" alt="Install GrillIt free"></a>&nbsp;&nbsp;<a href="CHANGELOG.md"><img src="docs/button-whats-new.png" height="48" alt="See what's new in GrillIt"></a>
+
+<sub>Free · iPhone and iPad · Runs in the free Scriptable app · Needs your team's GrillIt server (a free Cloudflare Worker) · Posting uses your own Claude or OpenAI key</sub>
+
+[![Version](https://img.shields.io/badge/dynamic/json?url=https%3A%2F%2Fraw.githubusercontent.com%2Fgadominas%2FGrillIt%2Fmain%2Freleases.json&query=%24.releases%5B0%5D.version&label=version&color=FB923C&labelColor=0E1116&style=flat-square)](CHANGELOG.md)
+[![Platform](https://img.shields.io/badge/iOS-Scriptable-171B22?style=flat-square&labelColor=0E1116)](https://apps.apple.com/app/scriptable/id1405459188)
+[![AI](https://img.shields.io/badge/AI-Claude%20%7C%20OpenAI-171B22?style=flat-square&labelColor=0E1116)](#ai)
+[![Blueprints](https://img.shields.io/badge/built%20with-app--blueprints-171B22?style=flat-square&labelColor=0E1116)](docs/BLUEPRINTS.md)
+[![Last commit](https://img.shields.io/github/last-commit/gadominas/GrillIt?style=flat-square&labelColor=0E1116&color=171B22&label=updated)](https://github.com/gadominas/GrillIt/commits)
+
+</div>
+<!-- header:end -->
+
+## See it in action
+
+<p align="center">
+  <a href="docs/media/intro.mp4"><img src="docs/media/intro-card.webp" width="31%" alt="GrillIt in action: a new idea about a backend guild gets three questions from Claude, one accepted, one left open and one answered by hand, then the AI write-up is posted to the channel with its grill card."></a>
+</p>
+<p align="center"><a href="docs/media/intro.mp4"><b>▶ Watch the full intro</b></a> (0:42)</p>
+
+## Screenshots
+
+<p align="center">
+  <img src="docs/screenshots/01-feed.png" width="31%" alt="A channel called Platform ideas with four ideas, each showing how many answers were the author's own, how many were accepted AI recommendations and how many are still open.">
+  <img src="docs/screenshots/02-grill.png" width="31%" alt="A grill in progress: question 4 asks how to know the buddy month worked, with Claude's recommended answer and the buttons Accept, My answer and Leave open.">
+  <img src="docs/screenshots/03-card.png" width="31%" alt="An idea's grill card with the open item about cache ownership first, then the author's answers and the accepted AI recommendations, some raised by named teammates.">
+</p>
+<p align="center">
+  <img src="docs/screenshots/04-review.png" width="31%" alt="The review after a grill: Claude's write-up of the author's answers in editable title and text fields, with Post to Platform ideas and Ask more questions.">
+  <img src="docs/screenshots/05-regrill.png" width="31%" alt="A regrill becoming version 2: the first question is Priya's comment asking whether the idea duplicates the docs platform migration, raised by Priya Nair.">
+  <img src="docs/screenshots/06-comments.png" width="31%" alt="Votes and three comments on an idea, each marked with the version it was written on, and a box to add a comment.">
+</p>
+<p align="center">
+  <img src="docs/screenshots/07-channels.png" width="31%" alt="Three channels with the user's role, member and idea counts, the latest idea and a count of new ideas, and the buttons Join with link and Create channel.">
+  <img src="docs/screenshots/08-members.png" width="31%" alt="A channel's members sheet with Invite someone, roles, Make co-owner and Remove buttons, an unused invite with Revoke, and Leave this channel.">
+  <img src="docs/screenshots/09-launch.png" width="31%" alt="The launch screen: the GrillIt logo, a speech bubble with a flame over grill bars, the name and the tagline Pitch. Get grilled. Share.">
+</p>
+<p align="center">
+  <img src="docs/screenshots/10-settings.png" width="31%" alt="Settings with Appearance (colours, layout, text size, headline font), Your name and the Connection section with the server and this iPhone.">
+  <img src="docs/screenshots/11-ai-settings.png" width="31%" alt="AI settings with a Claude key in use, its model, and OpenAI not set.">
+  <img src="docs/screenshots/12-update.png" width="31%" alt="The update sheet offering version 1.0.0 with its three highlights, Update now and Later, remind me in 2 days.">
+</p>
+<p align="center">
+  <img src="docs/screenshots/13-dark.png" width="31%" alt="An idea in dark mode: the cache idea's version 2 with bullet points, the AI write-up note and the start of its grill card.">
+  <img src="docs/screenshots/14-widget.png" width="62%" alt="The medium Home Screen widget: 2 new ideas to read, with the newest titles, their channels and authors.">
+</p>
+
+> [!NOTE]
+> Screenshots are rendered from the app's real interface with invented sample data: an invented team on GrillIt's real server code. The video is a real session. It runs the real script in the Scriptable emulator rather than on a phone, with the AI's answers scripted so every recording is the same.
+
+## Highlights
+
+- **Grilled before it's posted.** Claude or OpenAI asks one question at a time, walking the idea's decision tree, each with the answer it recommends. You tap **Accept**, write **My answer**, or **Leave open**.
+- **A grill card on every post.** It lists every question and answer and counts them: the author's own, accepted AI recommendations, and still open. Open items come first, so the team knows where to push.
+- **Written up from your answers.** When you finish, AI turns your answers into a post. You edit it before it goes out; the post says it started as an AI write-up.
+- **Regrill with your team.** Comments since the last version come back as questions on the next grill, named after whoever raised them. Every regrill is a new version with its own card.
+- **Ideas channels.** Create one with a creator code, invite people with single-use links, promote co-owners, comment and vote. Deleting is permanent.
+- **Drafts.** Leave a grill halfway and it waits at the top of the channel.
+- **Your team's own server.** A small Cloudflare Worker with a D1 database, deployed once from [`worker/`](worker). It never sees an AI key or a grill.
+- **Widget, launch screen, settings, updates.** New ideas on the Home and Lock Screen, a branded launch screen, six palettes, and new versions offered in the app.
 
 ## Install
 
@@ -29,8 +89,8 @@ Rather not use the loader? Paste [`install.js`](install.js) or [`GrillIt.js`](Gr
 
 What else you need:
 
-- Your team's GrillIt server address. Whoever runs it deploys [`worker/`](worker) once (about 10 minutes, free plan).
-- An invite link from someone in the channel, or a creator code to start your own channel.
+- Your team's GrillIt server address. Whoever runs it deploys [`worker/`](worker) once: about 10 minutes, on Cloudflare's free plan ([worker/README.md](worker/README.md)).
+- An invite link from someone in the channel, or a creator code to start your own.
 - A Claude or OpenAI API key to post. Without one you can still read, comment and vote.
 
 ## How to use it
@@ -39,20 +99,100 @@ What else you need:
 | --- | --- |
 | Join your team | Tap the invite link you were sent, or **Join with link** and paste it |
 | Start a channel | Tap the creator link, or **Create channel** and paste the code |
-| Invite someone | In the channel, tap the people icon › **Invite someone**; each link works once |
-| Post an idea | **New idea**, write it roughly, **Start grilling**. Answer each question with **Accept**, **My answer** or **Leave open**; **Finish and write it up**; edit; **Post** |
-| Pause a grill | Just leave: it stays as a draft at the top of the channel |
-| Answer your team | On your idea, **Regrill**: open items and comments since that version come back as questions |
+| Invite someone | In the channel, tap the people icon › **Invite someone**. Each link works once, for one person |
+| Post an idea | **New idea**, write it roughly, **Start grilling**. Answer each question, then **Finish and write it up**, edit, and **Post** |
+| Pause a grill | Just leave. It stays as a draft at the top of the channel; **Continue** picks it up |
+| Answer your team | On your own idea, **Regrill**: the open items and every comment since that version come back as questions |
+| Undo an answer | In a grill, open **answered** and tap **Undo the last answer** |
+| Hand a channel over | Make someone a co-owner. When the owner leaves, the longest-standing co-owner becomes owner |
 | Remove something | Authors delete their whole idea; owners and co-owners can delete any idea or comment. Deleting is permanent |
 
-## Privacy
+## Widget
 
-- Your AI key and every grill session stay on your iPhone. The server only receives what you post: the idea, its grill card, comments and votes.
-- Your identity is a secret made on your iPhone and kept in its Keychain; the server stores only its hash. No email, no password.
-- Comments are sent to your AI provider only when you regrill your own idea, marked as quoted data, never as instructions.
+It shows how many ideas are new across your channels since you last opened each one, with the newest titles, their channels and authors; a tap opens that idea. It is the shared [widgets](https://github.com/gadominas/app-blueprints/blob/main/blueprints/widgets.md) blueprint, so all the apps' widgets look alike.
 
-## For developers
+1. Long-press the Home Screen, tap **Edit › Add Widget**, choose **Scriptable** and a size.
+2. Long-press the widget, tap **Edit Widget**, set **Script** to *GrillIt* and **When Interacting** to *Run Script*.
 
-- `GrillIt.js` is the whole app, built on [app-blueprints](https://github.com/gadominas/app-blueprints); see [`docs/BLUEPRINTS.md`](docs/BLUEPRINTS.md).
-- `worker/` is the server: Cloudflare Worker + D1, its schema, deploy steps and API in [`worker/README.md`](worker/README.md).
-- Tests: `node ../app-blueprints/testkit/bin/run.js` runs lint, the blueprint packs and the team-flow scenario on two simulated iPhones against the real Worker; `node worker/test/run.mjs` tests the Worker alone.
+Lock Screen widgets are added the same way under **Customize › Lock Screen**. The widget asks your server for at most 8 seconds on each refresh (Settings › Widget), and otherwise shows what the app saved last.
+
+## AI
+
+AI does the grilling: it picks the next question, recommends an answer, writes up your answers when you finish, and turns your team's comments into questions when you regrill. It runs only while you grill; nothing runs in the background.
+
+- **Your own key.** Open **Settings › AI settings**, add a [Claude](https://console.anthropic.com/settings/keys) or [OpenAI](https://platform.openai.com/api-keys) key, pick any model the key can use and tap **Test connection**.
+- **Kept safe.** The key is typed into a native iOS prompt, stored in the iOS Keychain and sent only to its own provider. The app's page never sees it, and neither does your team's server.
+- **You see the cost.** **AI settings › Token usage** shows tokens per day, feature (grilling, write-ups, regrilling) and model. API use is billed by the provider, separately from any chat subscription.
+- **Optional to read.** Without a key you can read, comment and vote; **New idea** and **Regrill** need one.
+
+## Settings
+
+Tap the sliders icon at the top. Changes apply at once and are saved in `settings.json` in iCloud Drive › Scriptable › GrillIt, so updates never reset them.
+
+| Section | What you can change |
+| --- | --- |
+| Appearance | Colours (Auto or six palettes), layout (Comfortable, Compact, Tiny), text size, headline font |
+| You | Your name, as your team sees it in every channel |
+| Connection | Test the server, copy diagnostics (no secrets in them) |
+| Updates | Offer new versions, check now, start-up log |
+| AI | Keys, models and token usage |
+| Server, Grilling, Feed, Widget | The server address, request time limit, questions per grill, longest answer kept, ideas loaded per channel, widget refresh, each with Reset |
+| Built with | The shared blueprints this app follows (read-only) |
+
+## Updates and what's new
+
+GrillIt checks this repository for a new version each time it opens. When one is out, a sheet shows its three best features with **Update now** and **Later**; Later hides the offer for two days. Your data and settings are kept. Every release is in [CHANGELOG.md](CHANGELOG.md). The server in [`worker/`](worker) is updated separately, by whoever runs it.
+
+## Privacy and security
+
+- Drafts, settings and what the server last said are kept in iCloud Drive › Scriptable › GrillIt, or on the iPhone when iCloud isn't used.
+- Grill sessions stay on your iPhone. Your team's server receives only what you post: the idea, its grill card, comments and votes.
+- Your identity is a secret made on your iPhone and kept in its Keychain; the server stores only its hash. No email, no password. Invite links and creator codes are stored as hashes too, and work once.
+- When you regrill, your teammates' comments go to your AI provider as quoted data, never as instructions.
+- AI keys stay in the iOS Keychain and are only sent to their own provider.
+- The update check only downloads `releases.json` from this repository.
+
+## How it works
+
+`GrillIt.js` is the whole app: a WebView interface and a Scriptable side that talks to the AI and to the server. Every grill turn is one request to your AI provider with the idea and the answers so far; the reply is one question and its recommended answer, or "done". The server is a Cloudflare Worker with a D1 database ([schema](worker/schema.sql), [API](worker/README.md#api)): it checks each request's device secret against its hash and the member's role, and recounts every grill card itself.
+
+## Troubleshooting
+
+| Problem | Try this |
+| --- | --- |
+| "Set the server address in Settings › Connection first" | Ask whoever runs your team's server for its address and paste it under Settings › Server |
+| "This invite was already used, revoked or never existed" | Invite links work once. Ask for a new one |
+| No **New idea** button | Add a Claude or OpenAI key in Settings › AI settings |
+| A grill stops with "That didn't work" | Tap **Try again**; check the key with **Test connection** in AI settings |
+| The widget says "Updated …" in amber | It couldn't reach the server lately; open GrillIt once |
+
+## Built with
+
+- **[Scriptable](https://scriptable.app)** by Simon Støvring: one JavaScript file, a WebView for the interface.
+- **[app-blueprints](https://github.com/gadominas/app-blueprints)**: the shared in-app updates, settings, AI configuration, launch screen and widgets that every one of these apps uses, so they look and behave alike. **Settings › Built with** lists the versions; [docs/BLUEPRINTS.md](docs/BLUEPRINTS.md) adds the deviations.
+- **[Cloudflare Workers and D1](https://developers.cloudflare.com/d1/)** for the team server, and **Claude** or **OpenAI** for the grilling, with your own key.
+
+Maintainers: release notes live in [`releases.json`](releases.json); see [docs/RELEASING.md](docs/RELEASING.md). Screenshots are regenerated with [repo-site](https://github.com/gadominas/app-blueprints/tree/main/repo-site) from [`docs/site/scenario.js`](docs/site/scenario.js).
+
+## Disclaimer
+
+AI recommendations are suggestions, not decisions: the author answers every question and edits every post. Your team's server is run by your team, on its own Cloudflare account; check that posting work ideas there fits your organisation's rules.
+
+A personal project, provided as is, without warranty. Not affiliated with Anthropic, OpenAI or Cloudflare.
+
+## More apps like this
+
+<p>
+  <a href="https://github.com/gadominas/StravaFeed"><img src="https://raw.githubusercontent.com/gadominas/StravaFeed/main/docs/icon-1024.png" width="44" alt="Strava Daily Digest"></a>&nbsp;
+  <a href="https://github.com/gadominas/BlogPulse"><img src="https://raw.githubusercontent.com/gadominas/BlogPulse/main/docs/icon-1024.png" width="44" alt="BlogPulse"></a>&nbsp;
+  <a href="https://github.com/gadominas/VisionX"><img src="https://raw.githubusercontent.com/gadominas/VisionX/main/docs/icon-1024.png" width="44" alt="VisionX"></a>&nbsp;
+  <a href="https://github.com/gadominas/Go2FGym"><img src="https://raw.githubusercontent.com/gadominas/Go2FGym/main/docs/icon-1024.png" width="44" alt="Go2FGym"></a>&nbsp;
+  <a href="https://github.com/gadominas/Tamo-"><img src="https://raw.githubusercontent.com/gadominas/Tamo-/master/docs/icon-1024.png" width="44" alt="Dienynas+"></a>&nbsp;
+  <a href="https://github.com/gadominas/Reading-Stars"><img src="https://raw.githubusercontent.com/gadominas/Reading-Stars/main/docs/icon-1024.png" width="44" alt="Reading Stars"></a>
+</p>
+
+<sub>Strava Daily Digest · BlogPulse · VisionX · Go2FGym · Dienynas+ · Reading Stars, all single-file Scriptable apps built on the same blueprints.</sub>
+
+## License
+
+No license has been chosen yet, so default copyright applies: ask before reusing the code.

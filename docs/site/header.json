@@ -1,0 +1,31 @@
+{
+  "name": "GrillIt",
+  "accent": "#FB923C",
+  "headline": [
+    "Pitch.",
+    "Get grilled.",
+    "Share."
+  ],
+  "headlineSize": 84,
+  "sentence": "A rough idea goes in. AI grills it one question at a time, and your team gets it sharper, with every answer on its card.",
+  "shots": [
+    {
+      "card": "02-grill.png"
+    },
+    {
+      "card": "01-feed.png"
+    }
+  ],
+  "motif": {
+    "x": 372,
+    "y": 468,
+    "w": 206,
+    "rotate": 0,
+    "front": true,
+    "svg": "<svg viewBox='0 0 250 200' xmlns='http://www.w3.org/2000/svg'><g stroke-linecap='round' fill='none'><path d='M20 150 H230 M50 178 H200' stroke='#9AA3AE' stroke-opacity='.75' stroke-width='10'/><path d='M20 150 H140' stroke='#FBBF24' stroke-width='10'/></g><path d='M125 12 C153 44 171 66 171 94 C171 122 150 140 125 140 C100 140 79 122 79 94 C79 74 93 60 104 42 C108 60 115 70 125 74 C121 56 120 34 125 12 Z' fill='{accent}'/><path d='M125 86 C137 98 144 107 144 117 C144 128 135 135 125 135 C115 135 106 128 106 117 C106 107 113 98 125 86 Z' fill='#F6F7F9'/></svg>"
+  },
+  "benefit": "Ideas your team has already pressure-tested",
+  "steps": "Write the idea down. Answer the AI's hard questions. Post it with its grill card.",
+  "facts": "Free · iPhone and iPad · Runs in the free Scriptable app · Needs your team's GrillIt server (a free Cloudflare Worker) · Posting uses your own Claude or OpenAI key",
+  "bannerAlt": "Two iPhone screens show a question being grilled with a recommended answer and a channel of ideas with their grill-card counts, beside a flame over grill bars."
+}

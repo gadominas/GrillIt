@@ -1,0 +1,153 @@
+// Screenshot scenario for GrillIt (repo-site, app-blueprints).
+//
+//   node ../app-blueprints/repo-site/tools/capture.js .            # every card
+//   node ../app-blueprints/repo-site/tools/capture.js . --only=01-feed
+//
+// Each shot runs GrillIt's real script against GrillIt's real server code (worker/src/index.js) on an in-memory
+// SQLite database filled with an invented team (docs/site/seed.js). Grills in progress are seeded as drafts, so the
+// AI is never called. Nothing reaches the internet.
+'use strict';
+const fs = require('fs');
+const path = require('path');
+process.env.TZ = 'Europe/Vilnius';   // widget runs format times in Node: the scenario's time zone
+const { seed, ME, CH, H, D } = require('./seed');
+
+const NOW = Date.UTC(2026, 10, 26, 6, 12);   // Thursday 26 November 2026, 08:12 in Vilnius (UTC+2)
+const SERVER = 'https://grillit.example-team.workers.dev';
+const ICLOUD = '/var/mobile/Library/Mobile Documents/iCloud~dk~simonbs~Scriptable/Documents';
+const APPDIR = ICLOUD + '/GrillIt';
+const MODEL = 'claude-haiku-5-5';
+const REPO = path.join(__dirname, '..', '..');
+
+// The Worker, imported once (it's an ES module), run against this shot's database
+let workerP = null;
+const worker = () => workerP || (workerP = import(path.join(REPO, 'worker', 'src', 'index.js')).then((m) => m.default));
+function d1(sql) {
+  return {
+    prepare(q) {
+      const st = { args: [], bind(...a) { st.args = a; return st; },
+        first: async () => { const r = sql.prepare(q).get(...st.args); return r ? { ...r } : null; },
+        all: async () => ({ results: sql.prepare(q).all(...st.args).map((r) => ({ ...r })) }),
+        run: async () => ({ meta: { changes: Number(sql.prepare(q).run(...st.args).changes) } }) };
+      return st;
+    },
+    async batch(sts) { sql.exec('BEGIN'); try { for (const s of sts) await s.run(); sql.exec('COMMIT'); } catch (e) { sql.exec('ROLLBACK'); throw e; } },
+  };
+}
+function serverRoute(sql) {
+  const env = { DB: d1(sql), ADMIN_TOKEN: 'demo-admin', SCRIPT_NAME: 'GrillIt' };
+  return { match: SERVER, respond: async (req) => {
+    const w = await worker();
+    const h = req.headers || {};
+    const auth = h.Authorization || h.authorization;
+    const res = await w.fetch(new Request(req.url, { method: req.method || 'GET', headers: Object.assign({ 'Content-Type': 'application/json' }, auth ? { Authorization: auth } : {}), body: req.body || undefined }), env);
+    return { status: res.status, body: await res.text(), contentType: 'application/json' };
+  } };
+}
+
+// ── This iPhone's saved state ──
+const dayKey = (t) => { const d = new Date(t + 2 * H); return d.toISOString().slice(0, 10); };
+function usage() {
+  const days = {};
+  const per = [0, 18, 9, 0, 31, 22, 4, 0, 12, 27, 35, 8, 19, 24];
+  per.forEach((k, i) => { if (k) days[dayKey(NOW - (13 - i) * D)] = { calls: Math.round(k / 3), in: k * 1400, out: k * 260 }; });
+  const tot = Object.values(days).reduce((a, x) => ({ calls: a.calls + x.calls, in: a.in + x.in, out: a.out + x.out }), { calls: 0, in: 0, out: 0 });
+  const part = (f) => ({ calls: Math.round(tot.calls * f), in: Math.round(tot.in * f), out: Math.round(tot.out * f) });
+  return { since: NOW - 30 * D, p: { anthropic: Object.assign({}, tot, {
+    models: { [MODEL]: tot },
+    features: { grill: part(0.62), 'grill-rewrite': part(0.21), regrill: part(0.15), test: part(0.02) }, days }) } };
+}
+const settings = (extra = {}) => Object.assign({
+  cfg: { serverUrl: SERVER }, displayName: 'Alex Kim', channel: CH.platform, aiProvider: 'anthropic', checkUpdates: true,
+  theme: 'auto', density: 'comfortable', font: 'sans', textSize: 1,
+  lastSeen: { [CH.platform]: NOW - 5 * H, [CH.onboarding]: NOW - 26 * H, [CH.hack]: NOW - 1 * H },
+  aiInvite: { off: true },
+  models: { anthropic: { at: NOW - 2 * D, list: [{ id: 'claude-haiku-5-5', name: 'Claude Haiku 5.5' }, { id: 'claude-sonnet-5-5', name: 'Claude Sonnet 5.5' }, { id: 'claude-opus-5-5', name: 'Claude Opus 5.5' }] } },
+}, extra);
+const cache = () => ({ at: NOW - 20 * 60e3, feeds: {}, ideas: {}, channels: [
+  { id: CH.platform, name: 'Platform ideas', role: 'owner', memberId: 'm-platform-alex', recent: [] },
+  { id: CH.onboarding, name: 'Customer onboarding', role: 'member', memberId: 'm-onboarding-alex', recent: [] },
+  { id: CH.hack, name: 'Hack week 2026', role: 'coowner', memberId: 'm-hack-alex', recent: [] }] });
+
+// ── Grills in progress (drafts.json) ──
+const it = (branch, q, src, a, rec) => ({ q, why: '', rec: rec || a, a: src === 'open' ? '' : a, src, branch, raisedBy: '' });
+const BUDDY = {
+  id: 'd-buddy', ch: CH.platform, ideaId: null, version: 1, title: 'Pair every new joiner with a buddy for their first month',
+  body: 'New engineers take weeks to find their way around our services. A buddy from another team for the first month would answer the small questions nobody writes down.',
+  items: [it('Users', 'Who gets a buddy: every new joiner, or engineers only?', 'accepted', 'Engineers first, for two hiring cohorts; widen if it works.'),
+          it('Cost', 'How much of the buddy\'s time does it take?', 'own', 'An hour a week for four weeks, booked as onboarding time.'),
+          it('Matching', 'Same team or another team?', 'open', '', 'Another team, so the joiner learns how the pieces fit.')],
+  current: { q: 'How will you know the buddy month worked?', why: 'Without a measure, the pilot can\'t end in a decision.',
+    rec: 'Compare time to first merged change and a three-question survey at day 30 with the last two cohorts.', branch: 'Success', raisedBy: '' },
+  state: 'asking', error: '', rewrite: null, prev: null, provider: 'anthropic', model: MODEL, createdAt: NOW - 40 * 60e3, updatedAt: NOW - 6 * 60e3,
+};
+const REVIEW = Object.assign({}, BUDDY, {
+  id: 'd-review', state: 'review', current: null,
+  items: BUDDY.items.concat([it('Success', 'How will you know the buddy month worked?', 'accepted', 'Compare time to first merged change and a three-question survey at day 30 with the last two cohorts.'),
+    it('Rollout', 'Who runs the pilot?', 'own', 'I do, with the two engineering managers hiring this quarter.')]),
+  rewrite: { provider: 'anthropic', title: 'A first-month buddy for every new engineer',
+    body: 'New engineers take weeks to find their way around our services. For the next two hiring cohorts, each one gets a buddy from another team for their first month: an hour a week, booked as onboarding time.\n\nWe\'ll compare time to first merged change and a three-question survey at day 30 with the last two cohorts. I\'ll run the pilot with the two engineering managers hiring this quarter.\n\nOpen questions: whether buddies come from the same team or another one.' },
+});
+const REGRILL = {
+  id: 'd-regrill', ch: CH.platform, ideaId: 'idea-wiki', version: 2, title: 'Retire the old wiki search',
+  body: 'The old wiki search returns pages that moved years ago. Retiring it and pointing people to the new docs search would stop the wrong answers.',
+  items: [], state: 'asking', error: '', rewrite: null, provider: 'anthropic', model: MODEL,
+  prev: { version: 1, items: [], comments: [{ author: 'Priya Nair', version: 1, body: 'Isn\'t this the same as the docs platform migration?' }, { author: 'Maya Ortiz', version: 1, body: 'Who owns search after the switch?' }] },
+  current: { q: 'Priya asks whether this is the same as the docs platform migration. Is it?', why: 'If it overlaps, the team will fund only one of them.',
+    rec: 'No: the migration moves pages; this retires the search that still points at the old ones. Ship it as the migration\'s last step.', branch: 'Overlap', raisedBy: 'Priya Nair' },
+  createdAt: NOW - 10 * 60e3, updatedAt: NOW - 9 * 60e3,
+};
+
+module.exports = {
+  app: { name: 'GrillIt', script: 'GrillIt.js', accent: '#FB923C' },   // accent = WIDGET.accent in the script
+  now: NOW, locale: 'en_US', timezone: 'Europe/Vilnius',
+  settle: 3200,
+  fixtures: (shot) => {
+    const sql = seed(NOW);
+    const files = {
+      [APPDIR + '/settings.json']: JSON.stringify(settings(shot.settings || {})),
+      [APPDIR + '/cache.json']: JSON.stringify(cache()),
+      [APPDIR + '/drafts.json']: JSON.stringify(Object.fromEntries((shot.drafts || []).map((d) => [d.id, d]))),
+      [APPDIR + '/usage.json']: JSON.stringify(usage()),
+    };
+    return {
+      files,
+      keychain: { GRILLIT_ANTHROPIC_KEY: 'sk-ant-demo-0000000000001234', GRILLIT_DEVICE_SECRET: ME.secret, GRILLIT_DEVICE_ID: ME.device },
+      alerts: [],
+      routes: [
+        serverRoute(sql),
+        { match: /releases\.json/, respond: { file: path.join(REPO, 'releases.json') } },
+        { match: /icon-1024\.png/, respond: { file: path.join(REPO, 'docs', 'icon-1024.png') } },
+      ],
+    };
+  },
+  shots: [
+    { id: '01-feed', label: 'Ideas, grilled first', caption: 'Every idea shows how it was grilled: answered, accepted, still open.' },
+    { id: '02-grill', label: 'One question at a time', caption: 'Accept the recommended answer, write your own, or leave it open.',
+      drafts: [BUDDY], run: async (h) => { await h.tap('[data-act="grill-resume"]'); await h.wait(600); } },
+    { id: '03-card', label: 'The grill card travels', caption: 'Open items come first, so the team knows where to push.',
+      run: async (h) => { await h.tap('[data-act="idea"][data-v="idea-ci-cache"]'); await h.wait(900); await h.scrollTo('.gcard', 70); } },
+    { id: '04-review', label: 'Written up from your answers', caption: 'AI turns your answers into a post. You edit it before it goes out.',
+      drafts: [REVIEW], run: async (h) => { await h.tap('[data-act="grill-resume"]'); await h.wait(600); await h.scrollTo('.gh h2', 66); } },
+    { id: '05-regrill', label: 'Comments become questions', caption: 'A regrill asks you about what your team raised, by name.',
+      drafts: [REGRILL], run: async (h) => { await h.tap('[data-act="grill-resume"][data-v="d-regrill"]'); await h.wait(600); } },
+    { id: '06-comments', label: 'Push on the open items', caption: 'Comment and vote. Each regrill becomes a new version.',
+      run: async (h) => { await h.tap('[data-act="idea"][data-v="idea-ci-cache"]'); await h.wait(900); await h.scrollTo('.i-acts', 120); } },
+    { id: '07-channels', label: 'Your team\'s channels', caption: 'Join with an invite link, or start one with a creator code.',
+      settings: { channel: '' } },
+    { id: '08-members', label: 'Invite with one-time links', caption: 'Owners invite and promote co-owners; each link works once.',
+      run: async (h) => { await h.tap('[data-act="chsettings"]'); await h.wait(900); } },
+    { id: '09-launch', label: 'Launch screen', caption: 'The bubble draws itself and the flame lights up.', settle: 2000, after: 0 },
+    { id: '10-settings', label: 'Settings', caption: 'Colours, layout and text size, your name and your team\'s server.',
+      run: async (h) => { await h.tap('[data-act="cfgopen"]'); } },
+    { id: '11-ai-settings', label: 'Your own AI key', caption: 'Claude or OpenAI, kept in the Keychain; every token counted.',
+      settings: { textSize: 0.92 }, run: async (h) => { await h.tap('[data-act="cfgopen"]'); await h.tap('#cfgsheet [data-act="aiopen"]'); await h.wait(500); } },
+    { id: '12-update', label: 'Updates itself', caption: 'New versions arrive with their three best changes.',
+      script: 'docs/site/raw/GrillIt-0.9.0.js', settle: 5200 },
+    { id: '13-dark', label: 'Dark mode', caption: 'Follows the iPhone, or pick one of six palettes.', dark: true,
+      run: async (h) => { await h.tap('[data-act="idea"][data-v="idea-ci-cache"]'); await h.wait(900); } },
+    { id: '14-widget', label: 'Home Screen widget', caption: 'New ideas across your channels, one tap away.', widget: 'medium' },
+  ],
+  // Shots read their drafts and settings from here
+  NOW, SERVER,
+};
