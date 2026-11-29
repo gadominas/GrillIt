@@ -10,7 +10,7 @@
 const fs = require('fs');
 const path = require('path');
 process.env.TZ = 'Europe/Vilnius';   // widget runs format times in Node: the scenario's time zone
-const { seed, ME, CH, H, D } = require('./seed');
+const { seed, ME, CH, CONTEXT, H, D } = require('./seed');
 
 const NOW = Date.UTC(2026, 10, 26, 6, 12);   // Thursday 26 November 2026, 08:12 in Vilnius (UTC+2)
 const SERVER = 'https://grillit.example-team.workers.dev';
@@ -80,6 +80,7 @@ const BUDDY = {
   current: { q: 'How will you know the buddy month worked?', why: 'Without a measure, the pilot can\'t end in a decision.',
     rec: 'Compare time to first merged change and a three-question survey at day 30 with the last two cohorts.', branch: 'Success', raisedBy: '' },
   state: 'asking', error: '', rewrite: null, prev: null, provider: 'anthropic', model: MODEL, createdAt: NOW - 40 * 60e3, updatedAt: NOW - 6 * 60e3,
+  brief: { name: 'Platform ideas', context: CONTEXT, ideas: [{ id: 'idea-ci-cache' }, { id: 'idea-tokens' }, { id: 'idea-wiki' }, { id: 'idea-oncall' }], total: 4, at: NOW - 40 * 60e3 },
 };
 const REVIEW = Object.assign({}, BUDDY, {
   id: 'd-review', state: 'review', current: null,
@@ -96,6 +97,7 @@ const REGRILL = {
   current: { q: 'Priya asks whether this is the same as the docs platform migration. Is it?', why: 'If it overlaps, the team will fund only one of them.',
     rec: 'No: the migration moves pages; this retires the search that still points at the old ones. Ship it as the migration\'s last step.', branch: 'Overlap', raisedBy: 'Priya Nair' },
   createdAt: NOW - 10 * 60e3, updatedAt: NOW - 9 * 60e3,
+  brief: { name: 'Platform ideas', context: CONTEXT, ideas: [{ id: 'idea-ci-cache' }, { id: 'idea-tokens' }, { id: 'idea-oncall' }], total: 3, at: NOW - 10 * 60e3 },
 };
 
 module.exports = {
@@ -132,7 +134,7 @@ module.exports = {
     { id: '05-regrill', label: 'Comments become questions', caption: 'A regrill asks you about what your team raised, by name.',
       drafts: [REGRILL], run: async (h) => { await h.tap('[data-act="grill-resume"][data-v="d-regrill"]'); await h.wait(600); } },
     { id: '06-comments', label: 'Push on the open items', caption: 'Comment and vote. Each regrill becomes a new version.',
-      run: async (h) => { await h.tap('[data-act="idea"][data-v="idea-ci-cache"]'); await h.wait(900); await h.scrollTo('.i-acts', 120); } },
+      run: async (h) => { await h.tap('[data-act="idea"][data-v="idea-ci-cache"]'); await h.wait(900); await h.scrollTo('.cmts', 330); } },
     { id: '07-channels', label: 'Your team\'s channels', caption: 'Join with an invite link, or start one with a creator code.',
       settings: { channel: '' } },
     { id: '08-members', label: 'Invite with one-time links', caption: 'Owners invite and promote co-owners; each link works once.',

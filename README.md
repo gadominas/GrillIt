@@ -25,7 +25,7 @@ Write the idea down. Answer the AI's hard questions. Post it with its grill card
 <p align="center">
   <a href="docs/media/intro.mp4"><img src="docs/media/intro-card.webp" width="31%" alt="GrillIt in action: a new idea about a backend guild gets three questions from Claude, one accepted, one left open and one answered by hand, then the AI write-up is posted to the channel with its grill card."></a>
 </p>
-<p align="center"><a href="docs/media/intro.mp4"><b>▶ Watch the full intro</b></a> (0:40)</p>
+<p align="center"><a href="docs/media/intro.mp4"><b>▶ Watch the full intro</b></a> (0:41)</p>
 <p align="center">Or take the tour, with a grill you can try yourself, on the <a href="https://gadominas.github.io/GrillIt/"><b>GrillIt site</b></a>.</p>
 
 ## Screenshots
@@ -63,6 +63,7 @@ Write the idea down. Answer the AI's hard questions. Post it with its grill card
 - **Grilled before it's posted.** Claude or OpenAI asks one question at a time, walking the idea's decision tree, each with the answer it recommends. You tap **Accept**, write **My answer**, or **Leave open**.
 - **A grill card on every post.** It lists every question and answer and counts them: the author's own, accepted AI recommendations, and still open. Open items come first, so the team knows where to push.
 - **Written up from your answers.** When you finish, AI turns your answers into a post. You edit it before it goes out; the post says it started as an AI write-up.
+- **Grilled against the whole channel.** Owners say what a channel is for, and every grill sends that context with the channel's other ideas, what they settled and what's still open. The AI holds the idea to the channel's purpose and points out overlaps and conflicts by name.
 - **Regrill with your team.** Comments since the last version come back as questions on the next grill, named after whoever raised them. Every regrill is a new version with its own card.
 - **Ideas channels.** Create one with a creator code, invite people with single-use links, promote co-owners, comment and vote. Deleting is permanent.
 - **Drafts.** Leave a grill halfway and it waits at the top of the channel.
@@ -100,6 +101,7 @@ What else you need:
 | --- | --- |
 | Join your team | Tap the invite link you were sent, or **Join with link** and paste it |
 | Start a channel | Tap the creator link, or **Create channel** and paste the code |
+| Say what a channel is for | Owners and co-owners: the people icon › **What this channel is for**, then **Save context**. Everyone sees it at the top of the channel, and every grill there uses it |
 | Invite someone | In the channel, tap the people icon › **Invite someone**. Each link works once, for one person |
 | Post an idea | **New idea**, write it roughly, **Start grilling**. Answer each question, then **Finish and write it up**, edit, and **Post** |
 | Pause a grill | Just leave. It stays as a draft at the top of the channel; **Continue** picks it up |
@@ -119,7 +121,7 @@ Lock Screen widgets are added the same way under **Customize › Lock Screen**. 
 
 ## AI
 
-AI does the grilling: it picks the next question, recommends an answer, writes up your answers when you finish, and turns your team's comments into questions when you regrill. It runs only while you grill; nothing runs in the background.
+AI does the grilling: it picks the next question, recommends an answer, writes up your answers when you finish, and turns your team's comments into questions when you regrill. Each request carries the channel's context and its other ideas (the newest 40, their text cut to 500 characters, with what they settled and left open; both limits are in Settings › Grilling), so the AI can ask about overlaps and hold the idea to what the channel is for. It runs only while you grill; nothing runs in the background.
 
 - **Your own key.** Open **Settings › AI settings**, add a [Claude](https://console.anthropic.com/settings/keys) or [OpenAI](https://platform.openai.com/api-keys) key, pick any model the key can use and tap **Test connection**.
 - **Kept safe.** The key is typed into a native iOS prompt, stored in the iOS Keychain and sent only to its own provider. The app's page never sees it, and neither does your team's server.
@@ -149,7 +151,7 @@ GrillIt checks this repository for a new version each time it opens. When one is
 - Drafts, settings and what the server last said are kept in iCloud Drive › Scriptable › GrillIt, or on the iPhone when iCloud isn't used.
 - Grill sessions stay on your iPhone. Your team's server receives only what you post: the idea, its grill card, comments and votes.
 - Your identity is a secret made on your iPhone and kept in its Keychain; the server stores only its hash. No email, no password. Invite links and creator codes are stored as hashes too, and work once.
-- When you regrill, your teammates' comments go to your AI provider as quoted data, never as instructions.
+- When you grill, the channel's context and its other ideas go to your AI provider with your idea; when you regrill, your teammates' comments do too. All of it is sent as quoted data, never as instructions, and only to the provider of the person grilling.
 - AI keys stay in the iOS Keychain and are only sent to their own provider.
 - The update check only downloads `releases.json` from this repository.
 

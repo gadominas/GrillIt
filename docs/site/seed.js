@@ -19,6 +19,7 @@ const PEOPLE = {
 for (const [k, p] of Object.entries(PEOPLE)) { p.device = p.device || 'dev-' + k; p.secret = p.secret || (k + '0').repeat(32).slice(0, 64); }
 
 const CH = { platform: 'ch-platform', onboarding: 'ch-onboarding', hack: 'ch-hackweek' };
+const CONTEXT = 'Ideas that make our platform teams faster: builds, releases, onboarding and the tools around them. Pilots run inside one quarter, and we add no new paid tools this year.';
 
 const item = (branch, q, src, a, rec, raisedBy = '') => ({ q, why: '', rec: rec || a, a: src === 'open' ? '' : a, src, branch, raisedBy });
 
@@ -100,6 +101,7 @@ function seed(NOW) {
     for (const [who, role, at] of list) run('INSERT INTO members (id, channel_id, device_id, display_name, role, joined_at) VALUES (?, ?, ?, ?, ?, ?)', mid(ch, who), CH[ch], PEOPLE[who].device, PEOPLE[who].name, role, NOW + at);
   }
   run('INSERT INTO invites (token_hash, channel_id, created_by, created_at) VALUES (?, ?, ?, ?)', sha('unused-invite-token-for-the-screenshots'), CH.platform, mid('platform', 'alex'), NOW - 4 * H);
+  run('UPDATE channels SET context = ? WHERE id = ?', CONTEXT, CH.platform);
   for (const i of IDEAS) {
     const last = i.versions[i.versions.length - 1];
     run('INSERT INTO ideas (id, channel_id, author_id, created_at, updated_at, current_version) VALUES (?, ?, ?, ?, ?, ?)', i.id, CH[i.ch], mid(i.ch, i.author), NOW + i.created, NOW + last.at, i.versions.length);
@@ -115,4 +117,4 @@ function seed(NOW) {
   return sql;
 }
 
-module.exports = { seed, ME, PEOPLE, CH, NAMES, IDEAS, sha, H, D };
+module.exports = { seed, ME, PEOPLE, CH, NAMES, IDEAS, CONTEXT, sha, H, D };
