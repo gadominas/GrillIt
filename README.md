@@ -101,7 +101,7 @@ What else you need:
 | --- | --- |
 | Join your team | Tap the invite link you were sent, or **Join with link** and paste it |
 | Start a channel | Tap the creator link, or **Create channel** and paste the code |
-| Say what a channel is for | Owners and co-owners: the people icon › **What this channel is for**, then **Save context**. Everyone sees it at the top of the channel, and every grill there uses it |
+| Say what a channel is for | Owners and co-owners: the people icon › **What this channel is for** (up to 8,000 characters), then **Save context**. Everyone sees it at the top of the channel, and every grill there uses it |
 | Invite someone | In the channel, tap the people icon › **Invite someone**. Each link works once, for one person |
 | Post an idea | **New idea**, write it roughly, **Start grilling**. Answer each question, then **Finish and write it up**, edit, and **Post** |
 | Pause a grill | Just leave. It stays as a draft at the top of the channel; **Continue** picks it up |
