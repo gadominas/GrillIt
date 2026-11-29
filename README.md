@@ -33,7 +33,7 @@ Write the idea down. Answer the AI's hard questions. Post it with its grill card
 <p align="center">
   <img src="docs/screenshots/01-feed.png" width="31%" alt="A channel called Platform ideas with four ideas, each showing how many answers were the author's own, how many were accepted AI recommendations and how many are still open.">
   <img src="docs/screenshots/02-grill.png" width="31%" alt="A grill in progress: question 4 asks how to know the buddy month worked, with Claude's recommended answer and the buttons Accept, My answer and Leave open.">
-  <img src="docs/screenshots/03-card.png" width="31%" alt="An idea's grill card with the open item about cache ownership first, then the author's answers and the accepted AI recommendations, some raised by named teammates.">
+  <img src="docs/screenshots/03-card.png" width="31%" alt="An idea's grill card on version 2: the new open item about cache ownership first, then the author's answers and accepted AI recommendations, each new, reworded or settled question marked, with what it said before">
 </p>
 <p align="center">
   <img src="docs/screenshots/04-review.png" width="31%" alt="The review after a grill: Claude's write-up of the author's answers in editable title and text fields, with Post to Platform ideas and Ask more questions.">
@@ -67,6 +67,7 @@ Write the idea down. Answer the AI's hard questions. Post it with its grill card
 - **Regrill with your team.** Comments since the last version come back as questions on the next grill, named after whoever raised them. Every regrill is a new version with its own card.
 - **Ideas channels.** Create one with a creator code, invite people with single-use links, promote co-owners, comment and vote. Deleting is permanent.
 - **Drafts.** Leave a grill halfway and it waits at the top of the channel.
+- **See what changed.** Tap between an idea's versions and the changes from the one before are highlighted: words added and removed, a renamed title, new, reworded and settled questions on the grill card. **Show changes** turns it off.
 - **Always portrait.** Turn the iPhone sideways and GrillIt stays upright on the phone, as if rotation were locked.
 - **Never stuck on Loading.** Loading shows a small animation; after 8 seconds it offers **Try again** and **Show what's happening**, a live log of start-up, files, server and AI calls you can copy. A failure says why, at once.
 - **Your team's own server.** A small Cloudflare Worker with a D1 database, deployed once from [`worker/`](worker). It never sees an AI key or a grill.
@@ -103,6 +104,7 @@ What else you need:
 | --- | --- |
 | Join your team | Tap the invite link you were sent, or **Join with link** and paste it |
 | Start a channel | Tap the creator link, or **Create channel** and paste the code |
+| See what a regrill changed | Open an idea with more than one version and tap **v2**, **v3**…: added words are green, removed ones struck through, and the grill card marks New, Reworded, Settled and Changed questions. **Show changes** beside the versions (or Settings › Appearance) turns the highlights off |
 | Say what a channel is for | Tap **What this channel is for** at the top of the channel to read it in its own sheet; owners and co-owners tap **Edit context** there (or **Say what this channel is for** while it has none). Up to 8,000 characters. Every grill in the channel uses it |
 | See what's new | Pull the list down from the top until it says **Release to refresh**, or tap ↻ in the header. Not while grilling |
 | Invite someone | In the channel, tap the people icon › **Invite someone**. Each link works once, for one person |

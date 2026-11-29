@@ -127,7 +127,7 @@ module.exports = {
     { id: '01-feed', label: 'Ideas, grilled first', caption: 'Every idea shows how it was grilled: answered, accepted, still open.' },
     { id: '02-grill', label: 'One question at a time', caption: 'Accept the recommended answer, write your own, or leave it open.',
       drafts: [BUDDY], run: async (h) => { await h.tap('[data-act="grill-resume"]'); await h.wait(600); } },
-    { id: '03-card', label: 'The grill card travels', caption: 'Open items come first, so the team knows where to push.',
+    { id: '03-card', label: 'The grill card travels', caption: 'Open items first, and what changed since the last version.',
       run: async (h) => { await h.tap('[data-act="idea"][data-v="idea-ci-cache"]'); await h.wait(900); await h.scrollTo('.gcard', 70); } },
     { id: '04-review', label: 'Written up from your answers', caption: 'AI turns your answers into a post. You edit it before it goes out.',
       drafts: [REVIEW], run: async (h) => { await h.tap('[data-act="grill-resume"]'); await h.wait(600); await h.scrollTo('.gh h2', 66); } },
