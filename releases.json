@@ -4,6 +4,28 @@
   "script": "GrillIt.js",
   "releases": [
     {
+      "version": "1.2.0",
+      "date": "2026-11-29",
+      "title": "Pull to refresh",
+      "highlights": [
+        {
+          "icon": "⬇️",
+          "title": "Pull down to refresh",
+          "text": "Pull the channel list or a channel down from the top to load the latest ideas and comments."
+        },
+        {
+          "icon": "🔄",
+          "title": "It tells you when to let go",
+          "text": "Release to refresh appears once you've pulled far enough; let go sooner and nothing happens."
+        },
+        {
+          "icon": "🧘",
+          "title": "Never in the way",
+          "text": "It doesn't start while you're grilling, over a sheet, or when you swipe sideways."
+        }
+      ]
+    },
+    {
       "version": "1.1.2",
       "date": "2026-11-29",
       "title": "Update a channel's context",

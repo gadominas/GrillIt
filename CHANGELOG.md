@@ -2,6 +2,12 @@
 
 All notable changes to GrillIt. Generated from `releases.json`; edit that file, not this one.
 
+## 1.2.0 (2026-11-29): Pull to refresh
+
+- ⬇️ **Pull down to refresh**: Pull the channel list or a channel down from the top to load the latest ideas and comments.
+- 🔄 **It tells you when to let go**: Release to refresh appears once you've pulled far enough; let go sooner and nothing happens.
+- 🧘 **Never in the way**: It doesn't start while you're grilling, over a sheet, or when you swipe sideways.
+
 ## 1.1.2 (2026-11-29): Update a channel's context
 
 - ✏️ **Edit, right where you read it**: Owners and co-owners get Edit on the context at the top of the channel.
