@@ -14,6 +14,8 @@ node worker/test/run.mjs                         # the Worker alone: 58 checks (
 | Packs | safe-startup, stability-patterns, in-app-updates, widgets, settings |
 | 01 team flow | On two iPhones: create a channel from a creator link, set its context, invite through the share sheet, grill (accept, own answer) with the context in the request, post the AI write-up, join without a key, comment, grill the comment and post a grilled answer under it, regrill with the comment as a question (and as answered), grill a second idea against the first, the widget's unread count |
 | 05 comment grill, older server | Grill this with a 1.1 server: GrillIt says the server needs updating, and makes no AI call |
+| 06 comment grill, nothing to ask | The AI says done at once: the author is asked to confirm its answer, and it posts with a one-question card |
+| 07 stuck answer posts | An answer left at review with no question by 1.5.0 posts as written, edits kept, the answer on its card |
 | 02 older server | The 1.1 app with a 1.0 server (no `/brief`): grilling works, without the channel's ideas, and says so |
 
 Screenshots and the intro video come from `docs/site/` (repo-site): `scenario.js` and `seed.js` for the cards, `video.js` for the video, recorded with repo-site's `record-video.js` and `video-card.js`.
