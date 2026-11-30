@@ -2,6 +2,17 @@
 
 All notable changes to GrillIt. Generated from `releases.json`; edit that file, not this one.
 
+## 1.5.1 (2026-11-30): Answers always post
+
+- ✅ **Your answer posts**: An answer the AI wrote without asking you anything couldn't be posted. It now posts as written, edits kept.
+- 🔥 **Always at least one question**: When the AI finds nothing to ask, you confirm the answer it would give, or write your own.
+- 🧾 **Honest cards**: The confirmation is on the answer's grill card, so the team sees what you decided.
+
+**Fixes**
+
+- Grill this on a comment could reach the answer with 0 questions when the idea's card already covered it, and Post then failed with "Answer at least one question first"
+- A new idea's grill could end the same way when the AI found nothing to ask
+
 ## 1.5.0 (2026-11-29): Answer a challenge with a grill
 
 - 🔥 **Grill this, on a comment**: On your own idea, tap Grill this under a teammate's comment: a short grill about that challenge alone.

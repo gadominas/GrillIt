@@ -4,6 +4,32 @@
   "script": "GrillIt.js",
   "releases": [
     {
+      "version": "1.5.1",
+      "date": "2026-11-30",
+      "title": "Answers always post",
+      "highlights": [
+        {
+          "icon": "✅",
+          "title": "Your answer posts",
+          "text": "An answer the AI wrote without asking you anything couldn't be posted. It now posts as written, edits kept."
+        },
+        {
+          "icon": "🔥",
+          "title": "Always at least one question",
+          "text": "When the AI finds nothing to ask, you confirm the answer it would give, or write your own."
+        },
+        {
+          "icon": "🧾",
+          "title": "Honest cards",
+          "text": "The confirmation is on the answer's grill card, so the team sees what you decided."
+        }
+      ],
+      "fixes": [
+        "Grill this on a comment could reach the answer with 0 questions when the idea's card already covered it, and Post then failed with \"Answer at least one question first\"",
+        "A new idea's grill could end the same way when the AI found nothing to ask"
+      ]
+    },
+    {
       "version": "1.5.0",
       "date": "2026-11-29",
       "title": "Answer a challenge with a grill",
