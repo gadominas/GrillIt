@@ -23,7 +23,7 @@
  */
 
 // This build's version. When releasing, bump it and add a matching entry to releases.json.
-const VERSION = '1.5.1';
+const VERSION = '1.5.2';
 const APP_ID = 'grillit';   // unique per app, never changes
 const REPO_RAW = 'https://raw.githubusercontent.com/gadominas/GrillIt/main/';
 const SCRIPT_FILE = 'GrillIt.js';   // the script's file name in the repository
@@ -43,7 +43,7 @@ const BLUEPRINTS = [
   { id: 'launch-screen', name: 'Launch screen', version: '1.0.2', since: '1.0.0' },
   { id: 'widgets', name: 'Widgets', version: '1.2.1', since: '1.0.0' },
   { id: 'ai-invitation', name: 'AI invitation', version: '1.2.2', since: '1.0.0' },
-  { id: 'pull-to-refresh', name: 'Pull to refresh', version: '1.0.0', since: '1.2.0' },
+  { id: 'pull-to-refresh', name: 'Pull to refresh', version: '1.1.0', since: '1.5.2' },
 ];
 // What each blueprint is, shown when a Built with row is tapped (settings blueprint, Step 9).
 // Written by `node tools/about.js` in app-blueprints from the versions in BLUEPRINTS; never edit by hand.
@@ -1375,22 +1375,24 @@ function clientApp() {
   }
   window.__done = (req, ok, msg) => { const cb = pending[req]; delete pending[req]; if (cb) cb(ok, msg); };
 
-  // ── pull down at the top to refresh (app-blueprints · pull-to-refresh 1.0.0) ── ES5, no backticks
+  // ── pull down at the top to refresh (app-blueprints · pull-to-refresh 1.1.0) ── ES5, no backticks
   // o.canStart(): may a pull start now (no sheet, launch screen or task in progress)? o.refresh(done): start refreshing and
-  // call done() once the new data is on screen. o.skip: where a pull never starts (default: form fields). Returns { done }.
+  // call done() once the new data is on screen. o.skip: where a pull never starts (default: form fields). o.text: the three
+  // labels in the app's language, { pull, release, refreshing } (default: English). Returns { done }.
   function pullToRefresh(o) {
     var TH = o.threshold || 75, MAX = 150, SAFETY = 20000;
     var reduce = window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches;
+    var X = o.text || {}, PULL = X.pull || 'Pull to refresh', RELEASE = X.release || 'Release to refresh', BUSY = X.refreshing || 'Refreshing…';
     var ptr = document.createElement('div'); ptr.id = 'ptr'; ptr.setAttribute('aria-hidden', 'true');
-    ptr.innerHTML = '<span class="ptri">↓</span><span class="ptrt">Pull to refresh</span>';
+    ptr.innerHTML = '<span class="ptri">↓</span><span class="ptrt"></span>';
     document.body.appendChild(ptr);
-    var icon = ptr.querySelector('.ptri'), label = ptr.querySelector('.ptrt');
+    var icon = ptr.querySelector('.ptri'), label = ptr.querySelector('.ptrt'); label.textContent = PULL;
     var y0 = null, x0 = 0, dist = 0, armed = false, busy = false, timer = null;
     function atTop() { return (window.__scrollTop ? window.__scrollTop() : (window.scrollY || document.documentElement.scrollTop || 0)) <= 0; }
     var pt = function (t) { return window.__touchPoint ? window.__touchPoint(t) : { x: t.clientX, y: t.clientY }; };   // portrait lock: touches turned with the page
     function reset() {
       y0 = null; dist = 0; armed = false; busy = false; clearTimeout(timer);
-      ptr.className = ''; ptr.style.transform = ''; ptr.style.opacity = 0; icon.style.transform = ''; icon.textContent = '↓'; label.textContent = 'Pull to refresh';
+      ptr.className = ''; ptr.style.transform = ''; ptr.style.opacity = 0; icon.style.transform = ''; icon.textContent = '↓'; label.textContent = PULL;
     }
     function done() { if (busy) reset(); }
     document.addEventListener('touchstart', function (e) {
@@ -1406,14 +1408,14 @@ function clientApp() {
       ptr.style.transform = 'translate(-50%,' + Math.round(dist - 50) + 'px)'; ptr.style.opacity = Math.min(1, p * 1.3);
       if (!reduce) icon.style.transform = 'rotate(' + Math.round(p * 180) + 'deg)';
       var ready = dist >= TH;
-      if (ready !== armed) { armed = ready; ptr.classList.toggle('ready', armed); label.textContent = armed ? 'Release to refresh' : 'Pull to refresh'; }
+      if (ready !== armed) { armed = ready; ptr.classList.toggle('ready', armed); label.textContent = armed ? RELEASE : PULL; }
     }, { passive: true });
     document.addEventListener('touchend', function () {
       if (y0 == null) return;
       y0 = null;
       if (!armed) { reset(); return; }
       armed = false; busy = true; ptr.classList.remove('ready'); ptr.classList.add('busy');
-      icon.style.transform = ''; icon.textContent = '↻'; label.textContent = 'Refreshing…';
+      icon.style.transform = ''; icon.textContent = '↻'; label.textContent = BUSY;
       ptr.style.transform = 'translate(-50%,18px)'; ptr.style.opacity = 1;
       timer = setTimeout(reset, SAFETY);   // never left spinning, whatever happens on the other side
       o.refresh(done);
