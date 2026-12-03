@@ -2,6 +2,16 @@
 
 All notable changes to GrillIt. Generated from `releases.json`; edit that file, not this one.
 
+## 1.5.2 (2026-12-03): Pull to refresh, up to date
+
+- 🔄 **Same pull, same words**: Pull down at the top of a screen to refresh, exactly as before: Pull to refresh, Release to refresh, Refreshing…
+- 🧩 **In step with the other apps**: The pull follows the newest shared design, the one the other apps use, so it behaves the same everywhere.
+- ✅ **Nothing else changes**: Grills, channels, the widget and your server work exactly as before.
+
+**Changes**
+
+- Pull to refresh 1.1.0: the pill's three labels come from o.text, in English by default; GrillIt keeps the default
+
 ## 1.5.1 (2026-11-30): Answers always post
 
 - ✅ **Your answer posts**: An answer the AI wrote without asking you anything couldn't be posted. It now posts as written, edits kept.

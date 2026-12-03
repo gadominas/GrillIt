@@ -4,6 +4,31 @@
   "script": "GrillIt.js",
   "releases": [
     {
+      "version": "1.5.2",
+      "date": "2026-12-03",
+      "title": "Pull to refresh, up to date",
+      "highlights": [
+        {
+          "icon": "🔄",
+          "title": "Same pull, same words",
+          "text": "Pull down at the top of a screen to refresh, exactly as before: Pull to refresh, Release to refresh, Refreshing…"
+        },
+        {
+          "icon": "🧩",
+          "title": "In step with the other apps",
+          "text": "The pull follows the newest shared design, the one the other apps use, so it behaves the same everywhere."
+        },
+        {
+          "icon": "✅",
+          "title": "Nothing else changes",
+          "text": "Grills, channels, the widget and your server work exactly as before."
+        }
+      ],
+      "changes": [
+        "Pull to refresh 1.1.0: the pill's three labels come from o.text, in English by default; GrillIt keeps the default"
+      ]
+    },
+    {
       "version": "1.5.1",
       "date": "2026-11-30",
       "title": "Answers always post",
