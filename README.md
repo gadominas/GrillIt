@@ -48,7 +48,7 @@ Write the idea down. Answer the AI's hard questions. Post it with its grill card
 <p align="center">
   <img src="docs/screenshots/10-settings.png" width="31%" alt="Settings with Appearance (colours, layout, text size, headline font), Your name and the Connection section with the server and this iPhone.">
   <img src="docs/screenshots/11-ai-settings.png" width="31%" alt="AI settings with a Claude key in use, its model, and OpenAI not set.">
-  <img src="docs/screenshots/12-update.png" width="31%" alt="The update sheet offering version 1.0.0 with its three highlights, Update now and Later, remind me in 2 days.">
+  <img src="docs/screenshots/12-update.png" width="31%" alt="The update sheet offering version 1.5.2, Pull to refresh, up to date, with its three highlights, Update now and Later, remind me in 2 days.">
 </p>
 <p align="center">
   <img src="docs/screenshots/13-dark.png" width="31%" alt="An idea in dark mode: the cache idea's version 2 with bullet points, the AI write-up note and the start of its grill card.">

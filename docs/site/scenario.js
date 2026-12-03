@@ -22,13 +22,17 @@ const REPO = path.join(__dirname, '..', '..');
 // The Worker, imported once (it's an ES module), run against this shot's database
 let workerP = null;
 const worker = () => workerP || (workerP = import(path.join(REPO, 'worker', 'src', 'index.js')).then((m) => m.default));
+// D1 accepts ?NNN reused or out of order (as SQLite does); node:sqlite does not, so rewrite each to a plain ? in order,
+// as worker/test/run.mjs does. A bare ? takes the next number after the largest so far, as in SQLite.
+const norm = (q, a) => { let max = 0; const args = []; const out = q.replace(/\?(\d*)/g, (_, n) => { const i = n ? +n : max + 1; max = Math.max(max, i); args.push(a[i - 1]); return '?'; }); return [out, args]; };
 function d1(sql) {
+  const exec = (q, a, how) => { const [nq, na] = norm(q, a); return sql.prepare(nq)[how](...na); };
   return {
     prepare(q) {
       const st = { args: [], bind(...a) { st.args = a; return st; },
-        first: async () => { const r = sql.prepare(q).get(...st.args); return r ? { ...r } : null; },
-        all: async () => ({ results: sql.prepare(q).all(...st.args).map((r) => ({ ...r })) }),
-        run: async () => ({ meta: { changes: Number(sql.prepare(q).run(...st.args).changes) } }) };
+        first: async () => { const r = exec(q, st.args, 'get'); return r ? { ...r } : null; },
+        all: async () => ({ results: exec(q, st.args, 'all').map((r) => ({ ...r })) }),
+        run: async () => ({ meta: { changes: Number(exec(q, st.args, 'run').changes) } }) };
       return st;
     },
     async batch(sts) { sql.exec('BEGIN'); try { for (const s of sts) await s.run(); sql.exec('COMMIT'); } catch (e) { sql.exec('ROLLBACK'); throw e; } },
