@@ -15,6 +15,7 @@ module.exports = {
   shot: video.shot,
   routes: video.routes,
   settle: 3200,
+  cover: { shots: ['answer', 'share'] },   // the site's poster: the front phone, then the one behind (promo.js › cover)
   site: {
     headline: 'Alex pitches an idea in a minute',
     lead: 'A rough idea, three sharp questions, and a write-up his team can actually read. No long document, and no meeting.',
