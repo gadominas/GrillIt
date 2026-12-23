@@ -3,7 +3,7 @@
 // or a grill session: grilling runs on each member's iPhone, and only the finished post and its card arrive here.
 // Device secrets, invite tokens and creator codes are stored only as SHA-256 hashes.
 
-const VERSION = "1.2.0";
+const VERSION = "1.3.0";
 const LIMIT = { title: 80, body: 6000, comment: 2000, name: 60, displayName: 40, field: 1200, items: 60, context: 8000 };
 
 const json = (o, s = 200) => new Response(JSON.stringify(o), { status: s, headers: { "Content-Type": "application/json; charset=utf-8", "Cache-Control": "no-store" } });
@@ -26,6 +26,7 @@ const MIGRATIONS = [
   "ALTER TABLE channels ADD COLUMN context TEXT NOT NULL DEFAULT ''",
   "ALTER TABLE comments ADD COLUMN parent_id TEXT",
   "ALTER TABLE comments ADD COLUMN card TEXT",
+  "ALTER TABLE versions ADD COLUMN tldr TEXT",   // 1.3.0: the version's TL;DR, written once for the whole team
 ];
 async function migrate(env) {
   for (const q of MIGRATIONS) {
@@ -80,6 +81,18 @@ function cleanCard(c) {   // the server recounts; it never trusts the client's n
   })).filter((x) => x.q);
   const n = (s) => items.filter((x) => x.src === s).length;
   return { items, own: n("own"), accepted: n("accepted"), open: n("open"), provider: clip(c.provider, 20), model: clip(c.model, 80), summary: clip(c.summary, 300) };
+}
+const parsed = (t) => { try { return t ? JSON.parse(t) : null; } catch (e) { return null; } };
+function cleanTldr(t) {   // only the known fields, each cut to size
+  t = t && typeof t === "object" ? t : {};
+  const list = (x, n) => (Array.isArray(x) ? x : []).filter((y) => y && typeof y === "object").slice(0, n);
+  return {
+    gist: clip(t.gist, 280),
+    numbers: list(t.numbers, 3).map((x) => ({ value: clip(x.value, 16), label: clip(x.label, 48) })).filter((x) => x.value && x.label),
+    flow: list(t.flow, 5).map((x) => ({ icon: clip(x.icon, 8), text: clip(x.text, 80) })).filter((x) => x.text),
+    points: list(t.points, 4).map((x) => ({ icon: clip(x.icon, 8), label: clip(x.label, 30), text: clip(x.text, 200) })).filter((x) => x.text),
+    provider: clip(t.provider, 20), model: clip(t.model, 80),
+  };
 }
 async function insertVersion(env, ideaId, version, b, card) {
   return [
@@ -272,7 +285,7 @@ async function route(req, env, dev, url) {
 
     if (M === "GET" && seg.length === 2) {
       const [vs, cs, vt, au] = await Promise.all([
-        env.DB.prepare(`SELECT v.version, v.title, v.body, v.rewritten, v.created_at, g.items, g.n_own, g.n_accepted, g.n_open, g.provider, g.model, g.summary
+        env.DB.prepare(`SELECT v.version, v.title, v.body, v.rewritten, v.created_at, v.tldr, g.items, g.n_own, g.n_accepted, g.n_open, g.provider, g.model, g.summary
           FROM versions v LEFT JOIN grill_cards g ON g.idea_id = v.idea_id AND g.version = v.version WHERE v.idea_id = ? ORDER BY v.version DESC`).bind(idea.id).all(),
         env.DB.prepare(`SELECT c.id, c.version, c.member_id, c.body, c.created_at, c.parent_id, c.card, a.display_name, a.removed_at FROM comments c JOIN members a ON a.id = c.member_id
           WHERE c.idea_id = ? ORDER BY c.created_at`).bind(idea.id).all(),
@@ -282,7 +295,7 @@ async function route(req, env, dev, url) {
       return json({ idea: {
         id: idea.id, channelId: idea.channel_id, authorId: idea.author_id, authorName: au ? au.display_name : "Someone", authorFormer: !!(au && au.removed_at),
         createdAt: idea.created_at, updatedAt: idea.updated_at, mine, canDelete: mine || manages(m), votes: vt.votes || 0, myVote: vt.mine || 0,
-        versions: (vs.results || []).map((v) => ({ version: v.version, title: v.title, body: v.body, rewritten: !!v.rewritten, createdAt: v.created_at,
+        versions: (vs.results || []).map((v) => ({ version: v.version, title: v.title, body: v.body, rewritten: !!v.rewritten, createdAt: v.created_at, tldr: parsed(v.tldr),
           card: { items: v.items ? JSON.parse(v.items) : [], counts: { own: v.n_own || 0, accepted: v.n_accepted || 0, open: v.n_open || 0 }, provider: v.provider || "", model: v.model || "", summary: v.summary || "" } })),
         comments: (cs.results || []).map((c) => ({ id: c.id, version: c.version, memberId: c.member_id, authorName: c.display_name, authorFormer: !!c.removed_at,
           body: c.body, createdAt: c.created_at, mine: c.member_id === m.id, canDelete: c.member_id === m.id || manages(m),
@@ -299,6 +312,18 @@ async function route(req, env, dev, url) {
       if (!r.meta || r.meta.changes !== 1) return fail("Another version was just posted. Refresh and regrill again.", 409);
       await env.DB.batch(await insertVersion(env, idea.id, v, b, card));
       return json({ version: v });
+    }
+    // A version's TL;DR: whoever has a key writes it first, for everyone; after that only the idea's author replaces it
+    if (M === "PUT" && seg[2] === "tldr") {
+      const b = await body(req), v = Number(b.version), t = cleanTldr(b.tldr);
+      if (!t.gist) return fail("A TL;DR needs its one-line summary");
+      const row = await env.DB.prepare("SELECT tldr FROM versions WHERE idea_id = ? AND version = ?").bind(idea.id, v).first();
+      if (!row) return fail("This idea has no such version", 404);
+      const text = JSON.stringify({ ...t, by: m.display_name, at: now() });
+      const r = mine ? await env.DB.prepare("UPDATE versions SET tldr = ? WHERE idea_id = ? AND version = ?").bind(text, idea.id, v).run()
+        : await env.DB.prepare("UPDATE versions SET tldr = ? WHERE idea_id = ? AND version = ? AND tldr IS NULL").bind(text, idea.id, v).run();
+      if (!r.meta || r.meta.changes !== 1) return fail("This version already has a TL;DR; only the author can replace it", 409);
+      return json({ tldr: JSON.parse(text) });
     }
     if (M === "POST" && seg[2] === "comments") {
       const b = await body(req), text = clip(b.body, LIMIT.comment);

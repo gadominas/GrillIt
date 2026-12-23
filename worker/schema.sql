@@ -55,6 +55,7 @@ CREATE TABLE IF NOT EXISTS versions (
   body TEXT NOT NULL,
   rewritten INTEGER NOT NULL DEFAULT 0,   -- 1: the text started as the AI write-up of the author's answers
   created_at INTEGER NOT NULL,
+  tldr TEXT,                      -- the version's TL;DR for the whole team, as JSON (server 1.3.0)
   PRIMARY KEY (idea_id, version)
 );
 CREATE TABLE IF NOT EXISTS grill_cards (
