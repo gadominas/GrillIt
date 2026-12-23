@@ -2,6 +2,17 @@
 
 All notable changes to GrillIt. Generated from `releases.json`; edit that file, not this one.
 
+## 1.7.0 (2026-12-23): The idea at a glance
+
+- ⚡ **A TL;DR on every idea**: One sentence, key numbers, how it works step by step, and what's still open. The full idea is right below.
+- 💬 **Ask AI about an idea**: Ask instead of reading: answers come from the idea, its grill card, comments and channel. Only you see them.
+- 👥 **Written once, for everyone**: Posting writes the TL;DR for the whole team, even teammates without an AI key. 🔊 Listen reads it aloud.
+
+**Changes**
+
+- AI settings › What AI does: Write a TL;DR when I post
+- Needs the 1.3.0 server to share TL;DRs (re-run worker/deploy.sh); with an older one they stay on your iPhone
+
 ## 1.6.0 (2026-12-23): Grill by voice
 
 - 🎙 **Questions read aloud**: Turn on 🎙 Voice: each question and its recommended answer are read out, even with the Ring/Silent switch on.

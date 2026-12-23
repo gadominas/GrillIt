@@ -4,6 +4,32 @@
   "script": "GrillIt.js",
   "releases": [
     {
+      "version": "1.7.0",
+      "date": "2026-12-23",
+      "title": "The idea at a glance",
+      "highlights": [
+        {
+          "icon": "⚡",
+          "title": "A TL;DR on every idea",
+          "text": "One sentence, key numbers, how it works step by step, and what's still open. The full idea is right below."
+        },
+        {
+          "icon": "💬",
+          "title": "Ask AI about an idea",
+          "text": "Ask instead of reading: answers come from the idea, its grill card, comments and channel. Only you see them."
+        },
+        {
+          "icon": "👥",
+          "title": "Written once, for everyone",
+          "text": "Posting writes the TL;DR for the whole team, even teammates without an AI key. 🔊 Listen reads it aloud."
+        }
+      ],
+      "changes": [
+        "AI settings › What AI does: Write a TL;DR when I post",
+        "Needs the 1.3.0 server to share TL;DRs (re-run worker/deploy.sh); with an older one they stay on your iPhone"
+      ]
+    },
+    {
       "version": "1.6.0",
       "date": "2026-12-23",
       "title": "Grill by voice",
