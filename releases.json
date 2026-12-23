@@ -4,6 +4,35 @@
   "script": "GrillIt.js",
   "releases": [
     {
+      "version": "1.8.0",
+      "date": "2026-12-23",
+      "title": "A natural voice",
+      "highlights": [
+        {
+          "icon": "🎧",
+          "title": "Natural AI voices",
+          "text": "Questions are now read by OpenAI's voices when you have an OpenAI key. Pick from 13 in Settings › Listening."
+        },
+        {
+          "icon": "🖍️",
+          "title": "Follow along",
+          "text": "Each sentence lights up as it's read, with a player to pause, jump, or show the whole text."
+        },
+        {
+          "icon": "📖",
+          "title": "Listen to ideas too",
+          "text": "Listen to TL;DR for the gist, or Full idea for everything."
+        }
+      ],
+      "changes": [
+        "Settings › Listening: voice engine, voice, speech model, how it should sound, and speed",
+        "Without an OpenAI key, or if the AI voice fails, an iPhone voice reads instead"
+      ],
+      "fixes": [
+        "Saying \"stop\" left the grill showing Listening"
+      ]
+    },
+    {
       "version": "1.7.0",
       "date": "2026-12-23",
       "title": "The idea at a glance",

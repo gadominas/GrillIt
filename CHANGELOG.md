@@ -2,6 +2,21 @@
 
 All notable changes to GrillIt. Generated from `releases.json`; edit that file, not this one.
 
+## 1.8.0 (2026-12-23): A natural voice
+
+- 🎧 **Natural AI voices**: Questions are now read by OpenAI's voices when you have an OpenAI key. Pick from 13 in Settings › Listening.
+- 🖍️ **Follow along**: Each sentence lights up as it's read, with a player to pause, jump, or show the whole text.
+- 📖 **Listen to ideas too**: Listen to TL;DR for the gist, or Full idea for everything.
+
+**Changes**
+
+- Settings › Listening: voice engine, voice, speech model, how it should sound, and speed
+- Without an OpenAI key, or if the AI voice fails, an iPhone voice reads instead
+
+**Fixes**
+
+- Saying "stop" left the grill showing Listening
+
 ## 1.7.0 (2026-12-23): The idea at a glance
 
 - ⚡ **A TL;DR on every idea**: One sentence, key numbers, how it works step by step, and what's still open. The full idea is right below.
