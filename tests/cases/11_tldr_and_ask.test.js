@@ -41,6 +41,7 @@ scenario('the TL;DR for the team, and questions about the idea', async (t) => {
   t.check(!!order && a.$$('.idea h3.lh').some((h) => /The full idea/.test(h.textContent)), 'it comes first, the full idea under it');
   const acts = ['focus-open', 'vote', 'listenarticle', 'comment-go', 'export-open', 'idea-del'].map((x) => a.$$('.idea [data-act="' + x + '"]'));
   t.check(acts.every((x) => x.length && x.every((y) => a.$('.i-top').contains(y))) && !!(a.$('.i-top').compareDocumentPosition(a.$('.tldr')) & 4), 'every action is above the TL;DR, and nowhere else');
+  t.check(!/[a-z]/i.test(a.text('.i-top')) && a.$$('.i-top button').every((x) => x.getAttribute('aria-label')), 'icons only, and each has its name for VoiceOver');
   t.check(!a.$('#askfab').hidden && !a.$('.idea [data-act="ask-open"]'), 'Ask AI floats, and isn\'t repeated in the page');
   t.check(a.$$('.tl-nums div').length === 1 && /20 min/.test(a.text('.tl-nums')) && !/95/.test(a.text('.tldr')), 'the number from the idea is shown; one the idea doesn\'t contain is dropped');
   t.check(a.$$('.tl-flow li').length === 3 && a.$$('.tl-points li').length === 2, 'the flow and the points are drawn');
@@ -84,7 +85,7 @@ scenario('the TL;DR for the team, and questions about the idea', async (t) => {
   await b.until(() => b.$('.icard'), 8000, 'the feed'); b.tap('.icard');
   await b.until(() => b.$('.tl-gist'), 6000, 'the TL;DR');
   t.check(!(b.log.ai || []).length && !b.$('.tldr [data-act="tldr"]'), 'without an AI request, and without Rewrite');
-  t.check(b.$('#askfab').hidden && /Comment/.test(b.text('.i-main .primary')) && !b.$('.i-top [data-act="idea-del"]'), 'a teammate without a key: Comment comes first, nothing floats, no Delete');
+  t.check(b.$('#askfab').hidden && b.$('.i-top .tile.main').dataset.act === 'comment-go' && !b.$('.i-top [data-act="idea-del"]'), 'a teammate without a key: comments stand out, nothing floats, no Delete');
   b.tap('[data-act="ask-open"]');
   await b.until(() => b.$('#asksheet.open'), 2000, 'the sheet');
   t.check(!b.$('#askQ') && /add an AI key/.test(b.text('#asksheet')), 'Ask AI points to AI settings');

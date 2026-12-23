@@ -120,8 +120,8 @@ scenario('the team flow: create, invite, join, grill, post, comment, regrill', a
   b.tap('.icard');
   await b.until(() => b.$('#cb'), 6000, 'the idea page');
   t.check(!b.$('[data-act="focus-open"]'), 'only the author sees Grill further');
-  b.tap('.i-main [data-act="comment-go"]');
-  t.check(b.doc().activeElement.id === 'cb', 'Comment, at the top, goes straight to the comment field');
+  b.tap('.i-top [data-act="comment-go"]');
+  t.check(b.doc().activeElement.id === 'cb', 'with no comments yet, the comment icon goes straight to the field');
   b.type('#cb', 'Duplicates the ADR board?');
   b.tap('[data-act="comment"]');
   await b.until(() => /Duplicates the ADR board/.test(b.text('.cmts') || ''), 6000, 'the comment');

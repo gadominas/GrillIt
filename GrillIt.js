@@ -23,7 +23,7 @@
  */
 
 // This build's version. When releasing, bump it and add a matching entry to releases.json.
-const VERSION = '1.10.0';
+const VERSION = '1.10.1';
 const APP_ID = 'grillit';   // unique per app, never changes
 const REPO_RAW = 'https://raw.githubusercontent.com/gadominas/GrillIt/main/';
 const SCRIPT_FILE = 'GrillIt.js';   // the script's file name in the repository
@@ -2260,11 +2260,10 @@ function clientApp() {
         ${answers.map(replyHTML).join("")}</div>`;
     }).join("");
     // Everything you can do with the idea, right under its title (1.10.0): the main action and the vote, then the rest
-    const n = all.length, tile = (act, icon, label, aria, cls = "") => `<button class="tile ${cls}" data-act="${act}" aria-label="${aria}">${icon}<span>${label}</span></button>`;
-    const main = !i.mine ? `<button class="primary" data-act="comment-go" data-v="write">💬 Comment</button>`
-      : S.settings.hasKey ? `<button class="primary" data-act="focus-open">🔥 Grill further</button>` : `<button class="sm" data-act="aiopen">Grilling needs an AI key</button>`;
-    const actions = `<div class="i-top"><div class="i-main">${main}<div class="vote"><button class="vb ${i.myVote === 1 ? "on" : ""}" data-act="vote" data-v="1" aria-label="Vote up">${UP}</button><b>${i.votes || 0}</b><button class="vb ${i.myVote === -1 ? "on" : ""}" data-act="vote" data-v="-1" aria-label="Vote down">${DOWN}</button></div></div>
-        <div class="tiles ${S.settings.textSize > 1.2 ? "two" : ""}">${tile("listenarticle", SPK, "Whole idea", "Listen to the whole idea: text, decisions, open questions and comments")}${tile("comment-go", T_CMT + (n ? `<i class="tn">${n}</i>` : ""), "Comments", n ? `Go to the ${n} comment${n === 1 ? "" : "s"}` : "Go to the comments")}${tile("export-open", T_EXP, "Export", "Export for coding agents")}${i.canDelete ? tile("idea-del", T_DEL, armed === "di" ? "Confirm" : "Delete", armed === "di" ? "Confirm: delete this idea" : "Delete this idea", "danger" + (armed === "di" ? " armed" : "")) : ""}</div></div>`;
+    // One compact row of icons (1.10.1): each says what it does to VoiceOver; Delete says Confirm in words before the second tap
+    const n = all.length, tile = (act, icon, aria, cls = "") => `<button class="tile ${cls}" data-act="${act}" aria-label="${aria}">${icon}</button>`;
+    const grill = !i.mine ? "" : S.settings.hasKey ? tile("focus-open", "🔥", "Grill further", "main") : tile("aiopen", "🔥", "Grilling needs an AI key: open AI settings", "nokey");
+    const actions = `<div class="i-top" role="toolbar" aria-label="Actions">${grill}<div class="vote"><button class="vb ${i.myVote === 1 ? "on" : ""}" data-act="vote" data-v="1" aria-label="Vote up">${UP}</button><b>${i.votes || 0}</b><button class="vb ${i.myVote === -1 ? "on" : ""}" data-act="vote" data-v="-1" aria-label="Vote down">${DOWN}</button></div>${tile("comment-go", T_CMT + (n ? `<i class="tn">${n}</i>` : ""), n ? `Go to the ${n} comment${n === 1 ? "" : "s"}` : "Write the first comment", i.mine ? "" : "main")}${tile("listenarticle", SPK, "Listen to the whole idea: text, decisions, open questions and comments")}${tile("export-open", T_EXP, "Export for coding agents")}${i.canDelete ? (armed === "di" ? tile("idea-del", "Confirm", "Confirm: delete this idea", "armed") : tile("idea-del", T_DEL, "Delete this idea", "danger")) : ""}</div>`;
     return `<article class="idea">
       <div class="i-h">${i.mine && S.settings.hasKey ? `<button class="i-ib" data-act="icon-new" aria-label="Pick another icon">${iconHTML(i, "big")}</button>` : iconHTML(i, "big")}<h2 class="i-t">${d && d.renamed ? `<ins class="d">${esc(v.title)}</ins>` : esc(v.title)}</h2></div>
       ${d && d.renamed ? `<p class="d-was">Renamed from <del class="d">${esc(d.prev.title)}</del></p>` : ""}
@@ -2465,7 +2464,7 @@ function clientApp() {
       }
       // the idea
       case "ver": ideaVer[nav.idea] = +v; render(); break;
-      case "comment-go": { const h = $("#cmts-h"), c = $("#cb"); if (v === "write" && c) { c.focus({ preventScroll: true }); c.scrollIntoView({ block: "center" }); } else if (h) h.scrollIntoView({ block: "start", behavior: "smooth" }); break; }
+      case "comment-go": { const h = $("#cmts-h"), c = $("#cb"); if (c && !document.querySelector(".cmt")) { c.focus({ preventScroll: true }); c.scrollIntoView({ block: "center" }); } else if (h) h.scrollIntoView({ block: "start", behavior: "smooth" }); break; }   // nothing said yet: straight to writing
       case "vote": { const i = S.ideas[nav.idea]; if (!i) break; const nv = i.myVote === +v ? 0 : +v; i.votes = (i.votes || 0) - (i.myVote || 0) + nv; i.myVote = nv; send("vote", { idea: i.id, v: nv }); render(); break; }
       case "focus-open": focusFor = nav.screen === "grill" ? { draft: nav.draft } : { idea: nav.idea }; focusSet = new Set(); delete form.fn; renderFocus(); $("#focussheet").scrollTop = 0; break;
       case "focus-close": focusFor = null; renderFocus(); break;
@@ -3327,23 +3326,22 @@ html[data-font=serif] .i-body{font-family:var(--serif)}
 .gi-q{display:block;font-weight:600;font-size:calc(15.5px * var(--ts));line-height:1.4;margin:4px 0 3px}
 .gi-a{margin:0;font-size:calc(14.5px * var(--ts));color:var(--ink-2);line-height:1.5;-webkit-user-select:text;user-select:text}
 /* An idea's actions, under its title (1.10.0) */
-.i-top{margin:4px 0 16px}
-.i-main{display:flex;align-items:stretch;gap:10px}
-.i-main>button{flex:1;min-width:0;min-height:48px;text-align:center;font-size:calc(16px * var(--ts))}
-.i-main .vote{flex:none;border-radius:14px;padding:2px 6px}
-.i-main .vb{width:38px;height:42px}
-.tiles{display:grid;grid-auto-flow:column;grid-auto-columns:1fr;gap:8px;margin-top:10px}
-.tiles.two{grid-auto-flow:row;grid-template-columns:1fr 1fr}   /* Larger text: two rows, so no label is cut */
-.tile{min-width:0;position:relative;min-height:58px;padding:9px 4px 8px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:5px;border-radius:14px;background:var(--sheet);border:1px solid var(--rule);color:var(--ink-2);font-size:calc(12.5px * var(--ts));line-height:1.2;font-weight:600;text-align:center}
-.tile .ico{width:20px;height:20px;margin:0;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+.i-top{display:flex;align-items:stretch;gap:6px;margin:2px 0 14px}
+.i-top .vote{flex:none;gap:0;border-radius:12px;padding:0 2px}
+.i-top .vote b{min-width:1.3em;font-size:calc(15px * var(--ts))}
+.i-top .vb{width:30px;height:42px}
+.tile{flex:1 1 0;min-width:0;height:44px;padding:0;position:relative;display:grid;place-items:center;border-radius:12px;background:var(--sheet);border:1px solid var(--rule);color:var(--ink-2);font-size:20px;line-height:1;text-align:center}
+.tile .ico{width:21px;height:21px;margin:0;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
 .ico.ln path:first-child{fill:none;stroke:currentColor}   /* only the speaker's first shape is filled */
-.tile .tn{position:absolute;top:6px;left:calc(50% + 9px);min-width:17px;height:17px;padding:0 4px;border-radius:9px;background:var(--signal);color:var(--paper);font-size:11px;line-height:17px;font-weight:700;font-style:normal}
+.tile .tn{position:absolute;top:4px;left:calc(50% + 5px);min-width:17px;height:17px;padding:0 4px;border-radius:9px;background:var(--signal);color:var(--paper);font-size:11px;line-height:17px;font-weight:700;font-style:normal}
 .tile:active{transform:scale(.97)}
 .tile.danger{color:var(--danger)}
-.tile.armed{background:var(--danger);border-color:var(--danger);color:var(--paper)}
+.tile.main{background:var(--ink);border-color:var(--ink);color:var(--paper)}
+.tile.nokey{filter:grayscale(1);opacity:.55}
+.tile.armed{flex:none;padding:0 12px;background:var(--danger);border-color:var(--danger);color:var(--paper);font-size:calc(14px * var(--ts));font-weight:700}
 #cmts-h{scroll-margin-top:calc(env(safe-area-inset-top) + 76px)}
 /* Ask AI floats while an idea is read (1.10.0): under every sheet, above the player, away while you write a comment */
-#askfab{position:fixed;right:16px;bottom:calc(env(safe-area-inset-bottom) + 16px);z-index:6;min-height:48px;padding:0 20px;border-radius:24px;background:var(--ink);color:var(--paper);font-size:calc(16px * var(--ts));font-weight:700;box-shadow:0 8px 24px rgba(0,0,0,.28)}
+#askfab{position:fixed;right:16px;bottom:calc(env(safe-area-inset-bottom) + 16px);z-index:6;width:52px;height:52px;padding:0;border-radius:50%;background:var(--ink);color:var(--paper);font-size:24px;line-height:52px;text-align:center;box-shadow:0 8px 24px rgba(0,0,0,.28)}
 #askfab[hidden],body:has(#cb:focus) #askfab{display:none}
 #askfab:active{transform:scale(.96)}
 body.playing #askfab{bottom:calc(env(safe-area-inset-bottom) + 112px)}
@@ -3670,7 +3668,7 @@ window.__bridge = function (m) { var url = "grillit://a?d=" + encodeURIComponent
 <div id="logsheet" class="sheet" aria-label="What's happening"></div>
 <!-- Read aloud (app-blueprints · read-aloud 1.2.4) -->
 <div id="readsheet" class="sheet" aria-label="Text being read"></div>
-<button id="askfab" data-act="ask-open" aria-label="Ask AI about this idea" hidden>✦ Ask AI</button>
+<button id="askfab" data-act="ask-open" aria-label="Ask AI about this idea" hidden>✦</button>
 <div id="player" hidden role="region" aria-label="Reading aloud">
   <span class="eq" aria-hidden="true"><i></i><i></i><i></i></span>
   <div class="pl-info"><span id="plMode" class="pl-mode" hidden></span><b id="plTitle"></b><small id="plSub"></small></div>
