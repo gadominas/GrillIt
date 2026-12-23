@@ -3,7 +3,7 @@
 // or a grill session: grilling runs on each member's iPhone, and only the finished post and its card arrive here.
 // Device secrets, invite tokens and creator codes are stored only as SHA-256 hashes.
 
-const VERSION = "1.3.0";
+const VERSION = "1.4.0";
 const LIMIT = { title: 80, body: 6000, comment: 2000, name: 60, displayName: 40, field: 1200, items: 60, context: 8000 };
 
 const json = (o, s = 200) => new Response(JSON.stringify(o), { status: s, headers: { "Content-Type": "application/json; charset=utf-8", "Cache-Control": "no-store" } });
@@ -27,6 +27,7 @@ const MIGRATIONS = [
   "ALTER TABLE comments ADD COLUMN parent_id TEXT",
   "ALTER TABLE comments ADD COLUMN card TEXT",
   "ALTER TABLE versions ADD COLUMN tldr TEXT",   // 1.3.0: the version's TL;DR, written once for the whole team
+  "ALTER TABLE ideas ADD COLUMN icon TEXT",      // 1.4.0: the idea's icon, an emoji and a colour
 ];
 async function migrate(env) {
   for (const q of MIGRATIONS) {
@@ -64,13 +65,13 @@ a.b{display:inline-block;margin:22px 0;padding:14px 24px;border-radius:14px;back
 async function channelSummary(env, ch, m) {
   const [counts, recent] = await Promise.all([
     env.DB.prepare("SELECT (SELECT COUNT(*) FROM members WHERE channel_id = ?1 AND removed_at IS NULL) AS members, (SELECT COUNT(*) FROM ideas WHERE channel_id = ?1) AS ideas").bind(ch.id).first(),
-    env.DB.prepare(`SELECT i.id, v.title, i.author_id, a.display_name AS author, i.updated_at FROM ideas i
+    env.DB.prepare(`SELECT i.id, v.title, i.author_id, a.display_name AS author, i.updated_at, i.icon FROM ideas i
       JOIN versions v ON v.idea_id = i.id AND v.version = i.current_version JOIN members a ON a.id = i.author_id
       WHERE i.channel_id = ? ORDER BY i.updated_at DESC LIMIT 20`).bind(ch.id).all(),
   ]);
   const rec = recent.results || [];
   return { id: ch.id, name: ch.name, context: ch.context || "", role: m.role, memberId: m.id, displayName: m.display_name, memberCount: counts.members, ideaCount: counts.ideas,
-    latestAt: rec[0] ? rec[0].updated_at : ch.created_at, recent: rec.map((r) => ({ id: r.id, title: r.title, author: r.author, authorId: r.author_id, at: r.updated_at })) };
+    latestAt: rec[0] ? rec[0].updated_at : ch.created_at, recent: rec.map((r) => ({ id: r.id, title: r.title, author: r.author, authorId: r.author_id, at: r.updated_at, icon: parsed(r.icon) })) };
 }
 function cleanCard(c) {   // the server recounts; it never trusts the client's numbers
   c = c && typeof c === "object" ? c : {};
@@ -83,6 +84,11 @@ function cleanCard(c) {   // the server recounts; it never trusts the client's n
   return { items, own: n("own"), accepted: n("accepted"), open: n("open"), provider: clip(c.provider, 20), model: clip(c.model, 80), summary: clip(c.summary, 300) };
 }
 const parsed = (t) => { try { return t ? JSON.parse(t) : null; } catch (e) { return null; } };
+const ICON_COLORS = ["ember", "amber", "green", "teal", "blue", "violet", "pink", "slate"];
+function cleanIcon(x) {   // one emoji and one of the app's colours, or nothing
+  const e = clip(x && x.e, 12);
+  return e && !/[\w<>&"']/.test(e) ? { e, c: ICON_COLORS.includes(x.c) ? x.c : "slate" } : null;
+}
 function cleanTldr(t) {   // only the known fields, each cut to size
   t = t && typeof t === "object" ? t : {};
   const list = (x, n) => (Array.isArray(x) ? x : []).filter((y) => y && typeof y === "object").slice(0, n);
@@ -204,7 +210,7 @@ async function route(req, env, dev, url) {
     }
     if (M === "GET" && seg[2] === "ideas") {
       const limit = Math.min(200, Math.max(1, parseInt(url.searchParams.get("limit") || "50", 10) || 50));
-      const rows = (await env.DB.prepare(`SELECT i.id, i.author_id, i.created_at, i.updated_at, i.current_version, v.title, a.display_name AS author, a.removed_at AS a_removed,
+      const rows = (await env.DB.prepare(`SELECT i.id, i.author_id, i.created_at, i.updated_at, i.current_version, i.icon, v.title, a.display_name AS author, a.removed_at AS a_removed,
           g.n_own, g.n_accepted, g.n_open,
           (SELECT COALESCE(SUM(value), 0) FROM votes WHERE idea_id = i.id) AS votes,
           (SELECT value FROM votes WHERE idea_id = i.id AND member_id = ?2) AS my_vote,
@@ -214,10 +220,20 @@ async function route(req, env, dev, url) {
         WHERE i.channel_id = ?1 ORDER BY i.updated_at DESC LIMIT ?3`).bind(chId, m.id, limit).all()).results || [];
       return json({
         channel: await channelSummary(env, ch, m),
-        ideas: rows.map((r) => ({ id: r.id, title: r.title, version: r.current_version, authorId: r.author_id, authorName: r.author, authorFormer: !!r.a_removed,
+        ideas: rows.map((r) => ({ id: r.id, title: r.title, icon: parsed(r.icon), version: r.current_version, authorId: r.author_id, authorName: r.author, authorFormer: !!r.a_removed,
           mine: r.author_id === m.id, createdAt: r.created_at, updatedAt: r.updated_at, counts: { own: r.n_own || 0, accepted: r.n_accepted || 0, open: r.n_open || 0 },
           votes: r.votes || 0, myVote: r.my_vote || 0, comments: r.comments || 0 })),
       });
+    }
+    // Icons for ideas that have none, several at once; an idea's author may also replace its icon
+    if (M === "PUT" && seg[2] === "icons") {
+      const b = await body(req), saved = {};
+      for (const [iid, x] of Object.entries(b.icons && typeof b.icons === "object" ? b.icons : {}).slice(0, 60)) {
+        const icon = cleanIcon(x); if (!icon) continue;
+        const r = await env.DB.prepare("UPDATE ideas SET icon = ? WHERE id = ? AND channel_id = ? AND (icon IS NULL OR (author_id = ? AND ? = 1))").bind(JSON.stringify(icon), iid, chId, m.id, b.replace ? 1 : 0).run();
+        if (r.meta && r.meta.changes === 1) saved[iid] = icon;
+      }
+      return json({ icons: saved });
     }
     if (M === "POST" && seg[2] === "ideas") {
       const b = await body(req), card = cleanCard(b.card);
@@ -294,7 +310,7 @@ async function route(req, env, dev, url) {
       ]);
       return json({ idea: {
         id: idea.id, channelId: idea.channel_id, authorId: idea.author_id, authorName: au ? au.display_name : "Someone", authorFormer: !!(au && au.removed_at),
-        createdAt: idea.created_at, updatedAt: idea.updated_at, mine, canDelete: mine || manages(m), votes: vt.votes || 0, myVote: vt.mine || 0,
+        createdAt: idea.created_at, updatedAt: idea.updated_at, icon: parsed(idea.icon), mine, canDelete: mine || manages(m), votes: vt.votes || 0, myVote: vt.mine || 0,
         versions: (vs.results || []).map((v) => ({ version: v.version, title: v.title, body: v.body, rewritten: !!v.rewritten, createdAt: v.created_at, tldr: parsed(v.tldr),
           card: { items: v.items ? JSON.parse(v.items) : [], counts: { own: v.n_own || 0, accepted: v.n_accepted || 0, open: v.n_open || 0 }, provider: v.provider || "", model: v.model || "", summary: v.summary || "" } })),
         comments: (cs.results || []).map((c) => ({ id: c.id, version: c.version, memberId: c.member_id, authorName: c.display_name, authorFormer: !!c.removed_at,

@@ -46,7 +46,8 @@ CREATE TABLE IF NOT EXISTS ideas (
   author_id TEXT NOT NULL REFERENCES members(id),
   created_at INTEGER NOT NULL,
   updated_at INTEGER NOT NULL,    -- the latest version's time: what counts as new
-  current_version INTEGER NOT NULL
+  current_version INTEGER NOT NULL,
+  icon TEXT                       -- the idea's icon, as JSON: an emoji and a colour (server 1.4.0)
 );
 CREATE TABLE IF NOT EXISTS versions (
   idea_id TEXT NOT NULL REFERENCES ideas(id) ON DELETE CASCADE,

@@ -99,6 +99,17 @@ const memB = (await call("GET", `/channels/${ch}/members`, null, secret(B))).j;
 ok(memB.invites.length === 1, "unused invite is listed for managers");
 ok((await call("DELETE", `/channels/${ch}/invites/${memB.invites[0].id}`, null, secret(B))).s === 200, "invite revoked");
 ok((await call("POST", "/join", { token: inv2, displayName: "Eve" }, secret(C))).s === 403, "a revoked invite doesn't work");
+// 1.4.0: an idea's icon
+{ const put = (icons, who, replace) => call("PUT", `/channels/${ch}/icons`, { icons, replace }, secret(who));
+  const icon = async () => (await call("GET", `/ideas/${idea}`, null, secret(B))).j.idea.icon;
+  ok((await icon()) === null, "an idea starts without an icon");
+  ok(Object.keys((await put({ [idea]: { e: "<b>x", c: "blue" } }, B)).j.icons).length === 0, "text and markup aren't icons");
+  ok((await put({ [idea]: { e: "🧱", c: "nope" }, other: { e: "🔥", c: "blue" } }, B)).j.icons[idea].c === "slate" && (await icon()).e === "🧱", "an emoji is kept, with a colour the app has; unknown ideas are skipped");
+  ok(Object.keys((await put({ [idea]: { e: "🎈", c: "pink" } }, B)).j.icons).length === 0, "it isn't replaced by accident");
+  ok((await put({ [idea]: { e: "🎈", c: "pink" } }, B, true)).j.icons[idea].e === "🎈", "its author can replace it");
+  const feed = (await call("GET", `/channels/${ch}/ideas`, null, secret(B))).j;
+  ok(feed.ideas.find((x) => x.id === idea).icon.e === "🎈" && feed.channel.recent.find((x) => x.id === idea).icon.c === "pink", "the feed and the widget's list carry it");
+  ok((await put({ [idea]: { e: "🔥", c: "blue" } }, C, true)).s === 403, "outsiders can't set icons"); }
 // 1.3.0: a version's TL;DR
 { const T = { gist: "One guild, two hours a week.", numbers: [{ value: "2 h", label: "a week" }, { value: "", label: "dropped" }], flow: [{ icon: "🔥", text: "Grill" }], points: Array.from({ length: 6 }, (_, i) => ({ icon: "✅", label: "L" + i, text: "T" + i })), junk: "x", provider: "Claude" };
   const cur = (await call("GET", `/ideas/${idea}`, null, secret(B))).j.idea.versions[0].version;
@@ -151,7 +162,7 @@ ok((await call("PATCH", "/me", { displayName: "Bohdan P." }, secret(B))).s === 2
 // 1.1.0 migration: a database made from the 1.0 schema gets channels.context on the Worker's first request
 {
   const old = new DatabaseSync(":memory:");
-  old.exec(readFileSync(new URL("../schema.sql", import.meta.url), "utf8").replace(/,\n\s*context TEXT NOT NULL DEFAULT ''[^\n]*/, "").replace(/,\n\s*parent_id TEXT,[^\n]*\n\s*card TEXT[^\n]*/, "").replace(/\n\s*tldr TEXT,[^\n]*/, ""));
+  old.exec(readFileSync(new URL("../schema.sql", import.meta.url), "utf8").replace(/,\n\s*context TEXT NOT NULL DEFAULT ''[^\n]*/, "").replace(/,\n\s*parent_id TEXT,[^\n]*\n\s*card TEXT[^\n]*/, "").replace(/\n\s*tldr TEXT,[^\n]*/, "").replace(/,\n\s*icon TEXT[^\n]*/, ""));
   ok(!old.prepare("PRAGMA table_info(channels)").all().some((c) => c.name === "context"), "a 1.0 database has no context column");
   const oldEnv = { DB: { prepare(q) { const st = { args: [], bind(...a) { st.args = a; return st; }, first: async () => old.prepare(q).get(...st.args) || null, all: async () => ({ results: old.prepare(q).all(...st.args) }), run: async () => ({ meta: { changes: Number(old.prepare(q).run(...st.args).changes) } }) }; return st; } } };
   const fresh = (await import("../src/index.js?migration")).default;
@@ -159,6 +170,7 @@ ok((await call("PATCH", "/me", { displayName: "Bohdan P." }, secret(B))).s === 2
   ok(r.status === 200 && old.prepare("PRAGMA table_info(channels)").all().some((c) => c.name === "context"), "the Worker adds it on its first request");
   ok(["parent_id", "card"].every((n) => old.prepare("PRAGMA table_info(comments)").all().some((c) => c.name === n)), "and the 1.2.0 comment columns");
   ok(old.prepare("PRAGMA table_info(versions)").all().some((c) => c.name === "tldr"), "and the 1.3.0 TL;DR column");
+  ok(old.prepare("PRAGMA table_info(ideas)").all().some((c) => c.name === "icon"), "and the 1.4.0 icon column");
   const again = (await import("../src/index.js?migration-again")).default;
   ok((await again.fetch(new Request(BASE + "/health"), oldEnv)).status === 200, "and a second Worker starts fine on the migrated database");
 }
