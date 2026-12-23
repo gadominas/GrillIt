@@ -16,6 +16,9 @@ node worker/test/run.mjs                         # the Worker alone: 58 checks (
 | 05 comment grill, older server | Grill this with a 1.1 server: GrillIt says the server needs updating, and makes no AI call |
 | 06 comment grill, nothing to ask | The AI says done at once: the author is asked to confirm its answer, and it posts with a one-question card |
 | 07 stuck answer posts | An answer left at review with no question by 1.5.0 posts as written, edits kept, the answer on its card |
+| 08 voice | 🎙 Voice reads the question, why and the recommendation; "Accept." accepts, a longer reply is the author's own answer word for word, the next question is read without a tap, the write-up being ready is said, voice mode is remembered |
+| 09 voice by hand | 🔊 reads without listening; 🎤 listens; "say that again" repeats and listens again; "leave it open"; silence answers nothing and says so |
+| 10 Siri | The shortcut's turns as Shortcuts runs: no key ends it; "voice" reads the waiting question without a window; "yes" accepts; "repeat that"; the last answer ends with the write-up ready; asked again, it says so |
 | 02 older server | The 1.1 app with a 1.0 server (no `/brief`): grilling works, without the channel's ideas, and says so |
 
 Screenshots and the intro video come from `docs/site/` (repo-site): `scenario.js` and `seed.js` for the cards, `video.js` for the video, recorded with repo-site's `record-video.js` and `video-card.js`.

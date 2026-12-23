@@ -23,7 +23,7 @@
  */
 
 // This build's version. When releasing, bump it and add a matching entry to releases.json.
-const VERSION = '1.5.2';
+const VERSION = '1.6.0';
 const APP_ID = 'grillit';   // unique per app, never changes
 const REPO_RAW = 'https://raw.githubusercontent.com/gadominas/GrillIt/main/';
 const SCRIPT_FILE = 'GrillIt.js';   // the script's file name in the repository
@@ -43,6 +43,7 @@ const BLUEPRINTS = [
   { id: 'launch-screen', name: 'Launch screen', version: '1.0.2', since: '1.0.0' },
   { id: 'widgets', name: 'Widgets', version: '1.2.1', since: '1.0.0' },
   { id: 'ai-invitation', name: 'AI invitation', version: '1.2.2', since: '1.0.0' },
+  { id: 'audio-playback', name: 'Sound with the Ring/Silent switch on', version: '1.0.2', since: '1.6.0' },
   { id: 'pull-to-refresh', name: 'Pull to refresh', version: '1.1.0', since: '1.5.2' },
 ];
 // What each blueprint is, shown when a Built with row is tapped (settings blueprint, Step 9).
@@ -55,6 +56,7 @@ const BLUEPRINT_ABOUT = {
   'launch-screen': { what: "The branded screen the app opens on.", does: "Shows the app's logo, name and tagline for about two and a half seconds; a tap skips it, and Reduce Motion keeps it still.", drives: "The first moment after the app opens, with the same logo as the icon and the widget.", why: "The app starts the same recognisable way every time while its page gets ready behind the screen, and the screen can never get stuck." },
   'widgets': { what: "The shared design for the app's Home Screen and Lock Screen widgets.", does: "Draws the app's logo and name, one headline figure or title, a few rows and an updated line, from the app's own data.", drives: "Every widget size, the Lock Screen versions, and the widget's settings.", why: "Widgets name their app, look like one family, say when their data is old, and never show a script error." },
   'ai-invitation': { what: "A short card that shows what AI adds to this app.", does: "While no AI key is set, it names three things AI can do here and takes you straight to adding a key; it comes back every few days at most, and Don't remind me again ends it.", drives: "The invitation at launch, and the hand-over to Settings › AI settings.", why: "Features that need a key are hidden without one, so they are easy to miss; this shows them without nagging or covering anything else." },
+  'audio-playback': { what: "The rule that lets sound you asked for play with the Ring/Silent switch on.", does: "While the app reads, speaks or plays a sound you started, it tells iOS it is a media player, and gives sound back to other apps when it stops.", drives: "Reading aloud, spoken words, timer beeps and any other sound the app makes.", why: "Without it, iOS silently mutes the app while it looks as if it is playing." },
   'pull-to-refresh': { what: "Pull the screen down from the top to load the latest data, as in any iPhone app.", does: "A small pill follows your finger, says when to let go, spins while the app fetches, and goes away once the new data is on screen.", drives: "The app's main screens; never a sheet, the launch screen, or a task that mustn't be interrupted.", why: "Without it you'd have to find a refresh button every time you want to check for something new." },
 };
 
@@ -216,7 +218,7 @@ async function loadData() {
   loadIssues.length = 0;   // loadRepaired is kept, so a damaged settings.json (read before this) still gets its toast
   const [c, d, u] = await Promise.all([load("cache", {}), load("drafts", {}), load("usage", usage)]);   // side by side: at most one iCloud wait, not three
   cache = Object.assign({ channels: [], feeds: {}, ideas: {}, at: 0 }, c);
-  drafts = d; usage = u;
+  drafts = d; usage = u; seeDrafts(d);
   dataLoaded = loadIssues.length === 0;   // anything missing: show what we have, save nothing over it
 }
 const settings = Object.assign(
@@ -233,9 +235,31 @@ function trimCache() {   // the cache stays small: idea details for the 60 most 
   const chs = new Set(cache.channels.map(c => c.id));
   for (const id of Object.keys(cache.feeds)) if (!chs.has(id)) delete cache.feeds[id];
 }
+// Siri answers a grill in a run of its own while the app may still be open behind it. A draft that changed in the file
+// since this run last read or wrote it was changed by the other run: it is taken over before anything is saved, so the
+// app never writes its older copy over answers given by voice. (Changed on both sides: the one with more answers stays.)
+let draftsSeen = {};   // each draft as last read from or written to the file
+const seeDrafts = o => { draftsSeen = Object.fromEntries(Object.keys(o).map(id => [id, JSON.stringify(o[id])])); };
+function syncDrafts() {
+  if (!dataLoaded) return false;
+  let file = null, changed = false;
+  try { const p = P("drafts"); if (fm.fileExists(p)) file = JSON.parse(fm.readString(p)); } catch (e) { return false; }
+  for (const id of Object.keys(drafts)) {
+    const f = file && file[id];
+    if (!f || !(id in draftsSeen) || grillBusy[id]) continue;
+    const theirs = JSON.stringify(f);
+    if (theirs === draftsSeen[id]) continue;                       // nobody else touched it
+    const mineChanged = JSON.stringify(drafts[id]) !== draftsSeen[id];
+    if (mineChanged && (f.items || []).length <= (drafts[id].items || []).length) continue;
+    Object.assign(drafts[id], f); draftsSeen[id] = theirs; changed = true;
+  }
+  return changed;
+}
 function saveAll() {
+  syncDrafts();
   trimCache();
   write("cache", cache); write("drafts", drafts);   // write() skips these until the data was read
+  if (dataLoaded) seeDrafts(drafts);
   write("settings", settings);
 }
 
@@ -640,6 +664,72 @@ async function finishGrill(d) {
   grillBusy[d.id] = false;
   d.updatedAt = Date.now(); saveAll(); push();
 }
+// ---------- voice: questions read aloud, answers spoken (1.6.0) ----------
+// One parser for both ways of answering by voice: the app's voice mode (Scriptable's Dictation) and Siri (Shortcuts'
+// Ask for Input). A short command ("accept", "leave it open", "repeat", "finish", "stop") acts; anything else is the
+// author's own answer, word for word, so a long "yes, but only for the backend teams" is never mistaken for "accept".
+const VOICE_INTENTS = [
+  ["accepted", /^(accept( it| that)?|accepted|agree|i agree|yes|yeah|yep|sure|ok|okay|sounds good|go with (it|that)|that'?s fine|fine|correct|that'?s right|right)$/],
+  ["open", /^(leave( it| that)? open|open|skip( it| this)?|pass|later|next|not sure|i'?m not sure|don'?t know|i don'?t know|no idea)$/],
+  ["repeat", /^(repeat( that| it| the question)?|again|say (it|that) again|what|pardon|sorry|come again)$/],
+  ["finish", /^(finish|finished|done|i'?m done|that'?s (all|enough|it)|write (it|this) up|wrap (it|this) up|stop asking)$/],
+  ["pause", /^(pause|stop|cancel|quit|exit|enough for now|bye|goodbye)$/],
+];
+function voiceIntent(text) {
+  const t = String(text || "").toLowerCase().replace(/[’]/g, "'").replace(/[.,!?;:"“”]+/g, " ").replace(/\b(please|thanks|thank you|grillit|hey)\b/g, " ").replace(/\s+/g, " ").trim();
+  if (!t) return { kind: "empty" };
+  if (t.split(" ").length <= 5) for (const [kind, re] of VOICE_INTENTS) if (re.test(t)) return { kind };
+  return { kind: "own", text: String(text).trim() };
+}
+// What is said for a question: the question, why it matters, the recommendation and how to answer
+function voiceLine(d) {
+  const c = d.current; if (!c) return "";
+  const dot = t => { t = String(t || "").trim(); return t && !/[.!?]$/.test(t) ? t + "." : t; };
+  return [`Question ${d.items.length + 1}${c.raisedBy ? `, raised by ${c.raisedBy}` : ""}.`, dot(c.q), dot(c.why),
+    c.rec ? `${PROVIDERS[d.provider || settings.aiProvider] || "The AI"} recommends: ${dot(c.rec)}` : "",
+    "Accept, leave it open, or give your own answer."].filter(Boolean).join(" ");
+}
+// Applies a spoken reply to the question being asked and says what happened; the caller moves the grill on
+function applyVoice(d, text) {
+  const v = voiceIntent(text);
+  if (v.kind === "accepted" || v.kind === "open") { answerItem(d, v.kind); d.updatedAt = Date.now(); saveAll(); return { kind: "answered", said: v.kind }; }
+  if (v.kind === "own") { answerItem(d, "own", v.text); d.updatedAt = Date.now(); saveAll(); return { kind: "answered", said: "own" }; }
+  return v;
+}
+const reviewLine = d => d.replyTo ? `Done. Your answer to ${d.replyTo.author} is written. Open GrillIt to check it and post it.`
+  : `Done. "${d.title}" is written up with your answers. Open GrillIt to check it and post it.`;
+// The grill Siri talks about: the latest one still asking (or thinking, or stopped by an error); else the latest written up
+function voiceDraft() {
+  const all = Object.values(drafts).sort((a, b) => (b.updatedAt || 0) - (a.updatedAt || 0));
+  return all.find(d => d.state !== "review") || all[0] || null;
+}
+// One turn of the Siri shortcut (Run Script with "voice" or "voice <what was said>"): returns what Siri says next.
+// The shortcut repeats while the reply doesn't begin with "Done" (README › Answer by voice).
+async function siriTurn(said) {
+  startLog(`Siri: ${said ? "an answer, " + said.length + " characters" : "start"}`);
+  if (!aiKey()) return "Done. GrillIt needs your Claude or OpenAI key first. Open GrillIt, then Settings, then AI settings.";
+  if (!serverReady()) return "Done. GrillIt isn't connected to your team's server yet. Open GrillIt and set it up in Settings.";
+  const d = voiceDraft();
+  if (!d) return "Done. You have no grill in progress. Start an idea in GrillIt, then ask Siri again.";
+  if (d.state === "review") return reviewLine(d);
+  let lead = "";
+  if (said && d.state === "asking" && d.current) {
+    const r = applyVoice(d, said);
+    if (r.kind === "repeat" || r.kind === "empty") return (r.kind === "empty" ? "I didn't catch that. " : "") + voiceLine(d);
+    if (r.kind === "pause") return "Done. Your answers are saved. Pick it up in GrillIt, or ask Siri again.";
+    if (r.kind === "finish") {
+      if (!d.items.length) return "Answer at least one question first. " + voiceLine(d);
+      await finishGrill(d);
+      return d.state === "review" ? reviewLine(d) : `Done. The write-up didn't work: ${d.error || "try again in GrillIt"}. Your answers are saved.`;
+    }
+    lead = r.said === "accepted" ? "Accepted. " : r.said === "open" ? "Left open. " : "Got it. ";
+  }
+  if (d.state === "writing") await finishGrill(d);
+  else if (!(d.state === "asking" && d.current)) await grillStep(d);
+  if (d.state === "asking" && d.current) return lead + voiceLine(d);
+  if (d.state === "review") return reviewLine(d).replace(/^Done\. /, "Done. " + lead + "That's enough questions. ");
+  return `Done. ${lead}That didn't work: ${d.error || "no question came back"}. Your answers are saved; ask Siri again to try again.`;
+}
 function newDraft(ch, title, body) {
   const d = { id: "d" + Date.now().toString(36), ch, ideaId: null, version: 1, title: clip(title, 80), body: clip(body, 6000),
     items: [], current: null, state: "start", error: "", rewrite: null, prev: null, createdAt: Date.now(), updatedAt: Date.now() };
@@ -801,6 +891,7 @@ function draftForClient(d) {
     state: grillBusy[d.id] && d.state !== "writing" ? "thinking" : d.state, error: d.error || "", rewrite: d.rewrite, summary: d.summary || "",
     prevComments: d.prev ? (d.prev.comments || []).length : 0, maxQ: maxQ(d),
     replyTo: d.replyTo ? { id: d.replyTo.id, author: d.replyTo.author, body: d.replyTo.body } : null,
+    voice: d.state === "asking" && d.current ? voiceLine(d) : "",
     brief: d.brief ? { context: !!d.brief.context, ideas: (d.brief.ideas || []).length, partial: d.brief.partial || "" } : null, provider: PROVIDERS[d.provider || settings.aiProvider], updatedAt: d.updatedAt };
 }
 function clientState() {
@@ -819,6 +910,7 @@ function clientState() {
     cfgSchema: CONFIG.map(([title, items]) => ({ title, items })),
     settings: {
       aiProvider: settings.aiProvider, hasKey: !!aiKey(), checkUpdates: settings.checkUpdates !== false, showChanges: settings.showChanges !== false,
+      voiceMode: settings.voiceMode === true, voiceListen: settings.voiceListen !== false,
       theme: settings.theme, density: settings.density, font: settings.font, textSize: settings.textSize,
       displayName: settings.displayName || "", channel: settings.channel || "",
     },
@@ -867,8 +959,9 @@ async function handle(m) {
   const d = m.id && drafts[m.id];
   switch (m.type) {
     // ── shared: settings, AI configuration, updates ──
-    case "set": if (["theme", "density", "font", "textSize", "checkUpdates", "showChanges"].includes(m.k)) settings[m.k] = m.v; break;
+    case "set": if (["theme", "density", "font", "textSize", "checkUpdates", "showChanges", "voiceMode", "voiceListen"].includes(m.k)) settings[m.k] = m.v; break;
     case "state": return push();
+    case "wake": return syncDrafts() ? push() : undefined;   // back on screen: Siri may have answered questions meanwhile
     case "update-later": pendingUpdate = null; snoozeUpdate(); return;   // asked again in 2 days
     case "update-now": {
       let ok = false, msg = "";
@@ -1075,6 +1168,21 @@ async function handle(m) {
       if (!d || !answerItem(d, m.kind, m.text)) return push();
       d.updatedAt = Date.now(); saveAll(); push();
       return grillStep(d);
+    // ── voice (1.6.0): the page read the question; now listen for the answer ──
+    case "voice-listen": {
+      if (!d || d.state !== "asking" || !d.current || grillBusy[d.id]) return;
+      let said = "";
+      try { said = await Dictation.start(/^en/i.test(Device.locale()) ? Device.locale() : "en_US"); } catch (e) { said = ""; }   // cancelled: nothing said
+      if (d.state !== "asking" || !d.current) return;
+      const r = applyVoice(d, said);
+      startLog(`voice: ${r.kind}${r.said ? " (" + r.said + ")" : ""}`);
+      if (r.kind === "answered") { push(); return grillStep(d); }
+      if (r.kind === "repeat") return call("__voiceSay", d.id, voiceLine(d), true);
+      if (r.kind === "finish") { if (!d.items.length) { toast("Answer at least one question first"); return call("__voiceSay", d.id, "Answer at least one question first. " + voiceLine(d), true); } return finishGrill(d); }
+      if (r.kind === "pause") { settings.voiceMode = false; saveAll(); push(); return toast("Voice paused. Your answers are saved."); }
+      return call("__voiceHeard", "");   // nothing caught: the page offers the microphone again
+    }
+    case "voice-speak": if (m.text) Speech.speak(String(m.text).slice(0, 2000)); return;   // no voices in the page: Scriptable speaks
     case "grill-undo":
       if (!d || !d.items.length || grillBusy[d.id]) return;
       { const x = d.items.pop(); d.current = { q: x.q, why: x.why, rec: x.rec, branch: x.branch, raisedBy: x.raisedBy }; d.state = "asking"; d.rewrite = null; }
@@ -1156,6 +1264,86 @@ function clientApp() {
     return new Date(ts).toLocaleDateString(undefined, { month: "short", day: "numeric" });
   }
   const chOf = id => S.channels.find(c => c.id === id);
+  // ── Sound with the Ring/Silent switch on (app-blueprints · audio-playback 1.0.2), from the blueprint's snippet ──
+  // iOS mutes a page's sound while the switch is on, unless the page plays media. While the app is making sound
+  // the user asked for, it declares itself a media player (navigator.audioSession, iOS 17+); for speech and
+  // Web Audio a looping second of silence does the same on older iOS. Start inside a tap; stop with the sound.
+  const silentWav = secs => {   // silence as an 8 kHz WAV data URI
+    const n = Math.round(8000 * secs), buf = new Uint8Array(44 + n), dv = new DataView(buf.buffer);
+    const w = (o, t) => { for (let i = 0; i < t.length; i++) buf[o + i] = t.charCodeAt(i); };
+    w(0, "RIFF"); dv.setUint32(4, 36 + n, true); w(8, "WAVE"); w(12, "fmt "); dv.setUint32(16, 16, true); dv.setUint16(20, 1, true); dv.setUint16(22, 1, true);
+    dv.setUint32(24, 8000, true); dv.setUint32(28, 8000, true); dv.setUint16(32, 1, true); dv.setUint16(34, 8, true); w(36, "data"); dv.setUint32(40, n, true); buf.fill(128, 44);
+    let str = ""; buf.forEach(b => { str += String.fromCharCode(b); }); return "data:audio/wav;base64," + btoa(str);
+  };
+  const keepAwake = typeof Audio === "function" ? new Audio() : { play() {}, pause() {}, setAttribute() {} };
+  keepAwake.loop = true; keepAwake.setAttribute("playsinline", "");
+  let keepSrc = "", audioOffT = null;
+  function audioOn(kind) {
+    clearTimeout(audioOffT);
+    try { if (navigator.audioSession) navigator.audioSession.type = "playback"; } catch (e) {}
+    if (kind === "media") return;
+    try { if (!keepSrc) keepAwake.src = keepSrc = silentWav(1); const p = keepAwake.play(); if (p && p.catch) p.catch(() => {}); } catch (e) {}
+  }
+  function audioOff() {   // other apps' music can play again
+    clearTimeout(audioOffT);
+    try { keepAwake.pause(); } catch (e) {}
+    try { if (navigator.audioSession) navigator.audioSession.type = "auto"; } catch (e) {}
+  }
+  function audioOffSoon(ms) { clearTimeout(audioOffT); audioOffT = setTimeout(audioOff, ms); }
+
+  // ── voice (1.6.0): each question read aloud, then dictation for the answer ──
+  // The page speaks (Web Speech, in pieces of at most 220 characters: WebKit can stop part-way through long ones) and,
+  // when it has finished, asks Scriptable to listen (voice-listen → Dictation). Scriptable parses what was said.
+  let spokenKey = "", listening = false, listenKey = "", voiceGen = 0;   // listening counts only for the question it began on
+  const voiceKey = d => d.state === "asking" ? `${d.id}:${d.items.length}:${d.voice}` : `${d.id}:${d.state}`;
+  function pieces(text) {
+    const out = [];
+    (String(text).match(/[^.!?]+[.!?]*/g) || []).map(s => s.trim()).forEach(s => { const l = out[out.length - 1]; if (l && (l + " " + s).length <= 220) out[out.length - 1] = l + " " + s; else out.push(s.slice(0, 600)); });
+    return out.filter(Boolean);
+  }
+  function voiceStop() {
+    voiceGen++; listening = false;
+    try { if (window.speechSynthesis) speechSynthesis.cancel(); } catch (e) {}
+    audioOff();
+  }
+  function voiceSpeak(id, text, listen) {
+    const gen = ++voiceGen; listening = false;
+    const after = () => {
+      if (gen !== voiceGen) return;
+      const d = S.drafts.find(x => x.id === id);
+      if (listen && nav.screen === "grill" && d && d.state === "asking") { audioOff(); listening = true; listenKey = voiceKey(d); render(); send("voice-listen", { id }); }
+      else audioOffSoon(1500);
+    };
+    if (!text) return after();
+    audioOn("speech");
+    const syn = window.speechSynthesis, U = window.SpeechSynthesisUtterance;
+    if (!syn || !U) {   // no voices in this page: Scriptable speaks, and listening waits about as long as the words take
+      send("voice-speak", { text });
+      return void setTimeout(after, Math.min(30000, 900 + text.split(/\s+/).length * 380));
+    }
+    try { syn.cancel(); } catch (e) {}
+    const ps = pieces(text);
+    const next = i => {
+      if (gen !== voiceGen) return;
+      if (i >= ps.length) return after();
+      const u = new U(ps[i]); u.rate = 1; u.lang = /^en/i.test(navigator.language || "") ? navigator.language : "en-US";
+      u.onend = () => next(i + 1); u.onerror = () => next(i + 1);
+      try { syn.speak(u); } catch (e) { next(i + 1); }
+    };
+    setTimeout(() => next(0), 60);   // speaking right after cancel() can be dropped on iOS (read-aloud, Pitfalls)
+  }
+  // After each render of the grill: read a new question (or say the write-up is ready) once, in voice mode
+  function voiceAfterRender() {
+    if (nav.screen !== "grill") { if (spokenKey || listening) { spokenKey = ""; voiceStop(); } return; }
+    const d = S.drafts.find(x => x.id === nav.draft);
+    if (!S.settings.voiceMode || !d) return;
+    const k = voiceKey(d);
+    if (k === spokenKey) return;
+    if (d.state === "asking" && d.voice) { spokenKey = k; voiceSpeak(d.id, d.voice, S.settings.voiceListen); }
+    else if (d.state === "review") { spokenKey = k; voiceSpeak(d.id, d.replyTo ? `Your answer to ${d.replyTo.author} is written. Check it, then post it.` : "Your write-up is ready. Check it, then post it.", false); }
+  }
+  window.__voiceSay = (id, text, listen) => { if (S.settings.voiceMode || listen) voiceSpeak(id, text, listen); };
+  window.__voiceHeard = () => { listening = false; render(); window.toast("I didn't catch that. Tap 🎤 to answer by voice."); };
   // Loading: an animation; after 8 s (pure CSS) Try again and the log; a failure shows at once, with its reason.
   function loaderHTML(label, retry, err) {
     return `<div class="loading ${err ? "stuck" : ""}" role="status"><div class="embers" aria-hidden="true"><i></i><i></i><i></i></div><b class="ld-t">${err ? "Couldn't load this" : esc(label)}</b>
@@ -1262,6 +1450,21 @@ function clientApp() {
       <h3 class="sec">Connection</h3>
       <div class="srow"><div class="grow"><b>Server</b><small id="apimsg" class="muted" aria-live="polite">${sv.ready ? esc(sv.url.replace(/^https:\/\//, "")) : "Not set up: enter the address under Server, below"}</small></div><button class="sm" data-act="api-test" ${sv.ready ? "" : "disabled"}>Test connection</button></div>
       <div class="srow"><div class="grow"><b>This iPhone</b><small class="muted">${sv.registered ? "Device " + esc(sv.device) + " — its secret stays in the Keychain" : "Registers with the server on the first request"}</small></div><button class="sm" data-act="api-diag">Copy diagnostics</button></div>
+      <h3 class="sec">Voice</h3>
+      <div class="srow"><div class="grow"><b>Read questions aloud</b><small class="muted">Each question and its recommendation</small></div><button class="switch ${S.settings.voiceMode ? "on" : ""}" data-act="toggle" data-v="voiceMode" aria-label="Read questions aloud"></button></div>
+      <div class="srow"><div class="grow"><b>Listen for my answer</b><small class="muted">Dictation opens after each question</small></div><button class="switch ${S.settings.voiceListen ? "on" : ""}" data-act="toggle" data-v="voiceListen" aria-label="Listen for my answer"></button></div>
+      <p class="hint vhint">Say “accept”, “leave it open”, “repeat”, “finish” or “stop”. Anything longer is saved as your own answer.</p>
+      <details class="siri"><summary><b>Hands-free with Siri</b><small class="muted">“Hey Siri, Grill my idea” carries on your latest grill without touching the phone</small></summary>
+        <ol>
+          <li>In <b>Shortcuts</b>, tap <b>+</b> and name the shortcut <b>Grill my idea</b>.</li>
+          <li>Add Scriptable's <b>Run Script</b>: script <b>GrillIt</b>, parameter <code>voice</code>, <b>Show When Run</b> off. Then <b>Set Variable</b> <i>Reply</i> to its <i>Shortcut Result</i>.</li>
+          <li>Add <b>Repeat</b> 20 times, and inside it:
+            <ul><li><b>If</b> <i>Reply</i> begins with <code>Done</code>: <b>Speak Text</b> <i>Reply</i>, then <b>Stop This Shortcut</b>. <b>End If</b>.</li>
+            <li><b>Ask for Input</b> (Text), prompt <i>Reply</i>.</li>
+            <li><b>Text</b>: <code>voice </code> followed by <i>Provided Input</i>.</li>
+            <li><b>Run Script</b>: <b>GrillIt</b>, parameter that <i>Text</i>, <b>Show When Run</b> off; <b>Set Variable</b> <i>Reply</i> to its <i>Shortcut Result</i>.</li></ul></li>
+          <li>Start an idea in GrillIt (or tap Regrill, or Grill this on a comment), then say <b>“Hey Siri, Grill my idea”</b>. Siri reads each question and listens; you check and post the write-up in the app.</li>
+        </ol></details>
       <h3 class="sec">Updates</h3>
       ${S.nativeShell
         ? `<div class="srow"><div class="grow"><b>Updates</b><small class="muted">You have GrillIt ${esc(S.version)}. New versions come through the App Store (or TestFlight).</small></div></div>`
@@ -1283,7 +1486,7 @@ function clientApp() {
   // ---- AI settings (app-blueprints · ai-configuration 1.0.2) ----
   let aiOpen = false, aiArmed = null; const aiLoading = new Set();
   const PN = { anthropic: "Claude", openai: "OpenAI" };
-  const FEAT = { grill: "Grilling", regrill: "Regrilling", "grill-rewrite": "Write-ups", test: "Connection tests", other: "Other" };
+  const FEAT = { grill: "Grilling", regrill: "Regrilling", "grill-rewrite": "Write-ups", "grill-comment": "Grilled comments", "grill-comment-reply": "Answers to comments", test: "Connection tests", other: "Other" };
   const fmtN = n => n >= 1e6 ? (n / 1e6).toFixed(2) + "M" : n >= 1e4 ? Math.round(n / 1e3) + "k" : n >= 1e3 ? (n / 1e3).toFixed(1) + "k" : String(n);
   function arm(key) { aiArmed = key; renderAI(); setTimeout(() => { if (aiArmed === key) { aiArmed = null; renderAI(); } }, 3500); }
   function usageBlock(p, P) {
@@ -1754,9 +1957,9 @@ function clientApp() {
     const d = S.drafts.find(x => x.id === nav.draft);
     if (!d) return `<div class="empty"><h2>This grill is gone</h2><p>It was posted or discarded.</p><button class="sm" data-act="back" data-v="feed">Back to the channel</button></div>`;
     const n = d.items.length, prov = esc(d.provider || PN[S.ai.provider]);
-    const head = d.replyTo ? `<div class="gh"><small class="kick">Grilling ${esc(d.replyTo.author)}'s comment · at most ${d.maxQ} questions</small><h2>${esc(d.title)}</h2>
+    const head = d.replyTo ? `<div class="gh"><small class="kick">Grilling ${esc(d.replyTo.author)}'s comment · at most ${d.maxQ} questions</small><h2>${esc(d.title)}</h2>${voiceSwitch()}
       <blockquote class="challenge"><b>${esc(d.replyTo.author)}</b><span>${esc(d.replyTo.body)}</span></blockquote>${n ? countsHTML({ own: d.items.filter(x => x.src === "own").length, accepted: d.items.filter(x => x.src === "accepted").length, open: d.items.filter(x => x.src === "open").length }, "mini") : ""}</div>`
-      : `<div class="gh"><small class="kick">${d.ideaId ? `Regrill · becoming version ${d.version}${d.prevComments ? ` · ${d.prevComments} comment${d.prevComments === 1 ? "" : "s"} to answer` : ""}` : "Grilling"}</small><h2>${esc(d.title)}</h2>${n ? countsHTML({ own: d.items.filter(x => x.src === "own").length, accepted: d.items.filter(x => x.src === "accepted").length, open: d.items.filter(x => x.src === "open").length }, "mini") : ""}</div>`;
+      : `<div class="gh"><small class="kick">${d.ideaId ? `Regrill · becoming version ${d.version}${d.prevComments ? ` · ${d.prevComments} comment${d.prevComments === 1 ? "" : "s"} to answer` : ""}` : "Grilling"}</small><h2>${esc(d.title)}</h2>${voiceSwitch()}${n ? countsHTML({ own: d.items.filter(x => x.src === "own").length, accepted: d.items.filter(x => x.src === "accepted").length, open: d.items.filter(x => x.src === "open").length }, "mini") : ""}</div>`;
     const br = d.brief, knows = br ? (br.partial ? `Grilling without this channel's ideas (${esc(br.partial)})` : `${prov} knows ${br.context ? "this channel's context and " : ""}${br.ideas ? `its ${br.ideas} other idea${br.ideas === 1 ? "" : "s"}` : "that it has no other ideas yet"}`) : "";
     const done = (knows ? `<p class="knows">${knows}</p>` : "") + (n ? `<details class="done"><summary>${n} answered</summary><div class="gitems">${d.items.map(itemHTML).join("")}</div>
         ${d.state === "asking" || d.state === "error" ? `<button class="link small" data-act="grill-undo">Undo the last answer</button>` : ""}</details>` : "");
@@ -1772,6 +1975,7 @@ function clientApp() {
         ${answerOpen ? `<textarea id="ga" class="in" rows="4" placeholder="Your answer">${esc(val("ga"))}</textarea>
           <div class="acts-row"><button class="primary" data-act="ans-own">Save my answer</button><button class="sm" data-act="ans-cancel">Cancel</button></div>`
         : `<div class="gq-acts"><button class="primary" data-act="ans-acc">Accept</button><button class="sm" data-act="ans-open-box">My answer</button><button class="sm" data-act="ans-leave">Leave open</button></div>`}
+        <div class="vrow2">${listening && listenKey === voiceKey(d) ? `<span class="listening"><i></i>Listening: say accept, leave it open, or your answer</span>` : `<button class="sm vb" data-act="voice-read" aria-label="Read the question aloud">🔊 Read aloud</button><button class="sm vb" data-act="voice-mic" aria-label="Answer by voice">🎤 Answer by voice</button>`}</div>
       </div>`;
     } else if (d.state === "review" && d.rewrite) {
       const rw = d.rewrite, c = chOf(d.ch) || {};
@@ -1788,12 +1992,14 @@ function clientApp() {
          <p class="hint center">Leaving keeps this grill as a draft in the channel.</p>` : "";
     return `${head}${done}${body}${foot}`;
   }
+  const voiceSwitch = () => `<label class="dtog vtog"><span>🎙 Voice</span><button class="switch ${S.settings.voiceMode ? "on" : ""}" data-act="voice-toggle" aria-label="Read questions aloud and listen for answers"></button></label>`;
   function render() {
     renderTop();
     const el = $("#view");
     const focus = document.activeElement && document.activeElement.id, sel = focus && document.activeElement.selectionStart;
     el.innerHTML = nav.screen === "feed" ? feedHTML() : nav.screen === "idea" ? ideaHTML() : nav.screen === "grill" ? grillHTML() : channelsHTML();
     if (focus) { const f = document.getElementById(focus); if (f) { f.focus(); try { f.setSelectionRange(sel, sel); } catch (e) {} } }
+    voiceAfterRender();
   }
 
   // ---- what the channel is for: read in its own sheet (it can be long), edited in another ----
@@ -1890,6 +2096,13 @@ function clientApp() {
         if (armOnce("dd" + v, render)) { send("grill-discard", { id: v }); if (nav.screen === "grill") { nav = { screen: "feed", ch: nav.ch }; render(); } }
         break;
       case "ans-acc": if (d) { send("grill-answer", { id: d.id, kind: "accepted" }); d.state = "thinking"; render(); } break;
+      case "voice-toggle": {   // inside the tap: the question is read at once (iOS starts sound only from a tap)
+        S.settings.voiceMode = !S.settings.voiceMode; send("set", { k: "voiceMode", v: S.settings.voiceMode });
+        if (!S.settings.voiceMode) { voiceStop(); render(); break; }
+        spokenKey = ""; render(); break;
+      }
+      case "voice-read": if (d && d.voice) { spokenKey = voiceKey(d); voiceSpeak(d.id, d.voice, false); } break;
+      case "voice-mic": if (d) { voiceGen++; try { if (window.speechSynthesis) speechSynthesis.cancel(); } catch (x) {} audioOff(); listening = true; listenKey = voiceKey(d); render(); send("voice-listen", { id: d.id }); } break;
       case "ans-leave": if (d) { send("grill-answer", { id: d.id, kind: "open" }); d.state = "thinking"; render(); } break;
       case "ans-open-box": answerOpen = true; render(); setTimeout(() => { const x = $("#ga"); if (x) x.focus(); }, 50); break;
       case "ans-cancel": answerOpen = false; render(); break;
@@ -2379,6 +2592,23 @@ html[data-font=serif] .i-body{font-family:var(--serif)}
 .ctx-meta{display:flex;justify-content:flex-end;font-size:calc(12.5px * var(--ts));color:var(--muted);margin:0 2px 4px}
 .ctx-ro{margin:0 0 6px;color:var(--ink-2);line-height:1.5}
 .knows{margin:8px 18px 0;color:var(--muted);font-size:calc(13px * var(--ts))}
+/* Voice (1.6.0): the switch on the grill, read aloud and the microphone under each question, and the Siri steps */
+.vtog{margin:8px 0 4px}
+.vrow2{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px;padding-top:12px;border-top:1px dashed var(--rule)}
+.vrow2 .vb{flex:1;min-width:0}
+.listening{display:flex;align-items:center;gap:10px;font-size:calc(14px * var(--ts));font-weight:600;color:var(--signal)}
+.listening i{width:12px;height:12px;border-radius:6px;background:#EF4444;animation:listenPulse 1.1s ease-in-out infinite}
+@keyframes listenPulse{0%,100%{transform:scale(.8);opacity:.6}50%{transform:scale(1.15);opacity:1}}
+@media (prefers-reduced-motion:reduce){.listening i{animation:none}}
+.vhint{padding:10px 0;margin:0;border-bottom:1px solid var(--rule)}
+.siri{border-bottom:1px solid var(--rule);padding:12px 0}
+.siri summary{display:flex;flex-direction:column;gap:2px;cursor:pointer;list-style:none}
+.siri summary::-webkit-details-marker{display:none}
+.siri summary b::after{content:" ›";color:var(--muted)}
+.siri[open] summary b::after{content:" ⌄"}
+.siri ol{margin:10px 0 0;padding-left:20px;color:var(--ink-2);font-size:calc(14px * var(--ts));line-height:1.55}
+.siri ul{margin:6px 0;padding-left:18px}
+.siri code{font:600 calc(13px * var(--ts)) ui-monospace,Menlo,monospace;background:var(--sheet);border:1px solid var(--rule);border-radius:6px;padding:0 5px}
 /* What changed between versions: added green, removed struck red; readable on every palette */
 ins.d{background:rgba(34,197,94,.22);color:inherit;text-decoration:none;border-radius:4px;padding:0 1px;-webkit-box-decoration-break:clone;box-decoration-break:clone}
 del.d{background:rgba(239,68,68,.16);color:var(--ink-2);text-decoration:line-through;text-decoration-color:rgba(220,38,38,.75);border-radius:4px;padding:0 1px;-webkit-box-decoration-break:clone;box-decoration-break:clone}
@@ -2564,6 +2794,7 @@ document.addEventListener("click", function (e) {
 setTimeout(function () { if (!window.__booted) window.__bootNote("Still loading…"); }, 25000);
 document.addEventListener("visibilitychange", function () {   // coming back into view: redraw
   if (document.visibilityState !== "visible") return;
+  if (window.__booted) window.__bridge({ type: "wake" });
   var d = document.documentElement; d.style.transform = "translateZ(0)"; void d.offsetHeight; d.style.transform = "";
 });
 window.__boot = function (st) {
@@ -2949,9 +3180,18 @@ async function main() {
 }
 
 // Settings are loaded at the top of the script (load("settings")), before every branch: app and widget runs both use the saved choices.
+// "voice" or "voice <what was said>" from the Siri shortcut (Run Script's parameter, Show When Run off): one turn of a
+// grill by voice, without opening the app (README › Answer by voice). Siri says what Script.setShortcutOutput returns.
+const voiceCmd = (() => { const p = typeof args.shortcutParameter === "string" ? args.shortcutParameter : ""; const m = p.match(/^\s*voice\b:?\s*([\s\S]*)$/i); return m ? m[1].trim() : null; })();
 if (config.runsInWidget || config.runsInAccessoryWidget) {
   await loadData();
   await runWidget();             // never builds or presents a WebView, Alert or QuickLook
+} else if (voiceCmd !== null) {
+  await loadData();              // never write before reading
+  let out;
+  try { out = await siriTurn(voiceCmd); } catch (e) { out = "Done. Something went wrong: " + errText(e) + ". Your answers are saved."; }
+  saveAll();
+  Script.setShortcutOutput(out);
 } else {
   await main();
 }
