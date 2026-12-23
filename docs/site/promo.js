@@ -39,7 +39,7 @@ module.exports = {
         await h.type('#nb', 'Our two backend teams keep solving the same problems twice. A guild could share conventions and review designs together.', 14);
       } },
     { id: 'grill', kick: 'Get grilled', title: 'One question at a time.', line: 'Claude asks what a colleague would, and recommends an answer.', min: 7,
-      vo: 'Claude grills it, one question at a time, and recommends an answer. He accepts the first.',
+      vo: 'Claude grills it, one question at a time, and recommends an answer. Each one can be read aloud, and answered by voice. He accepts the first.',
       run: async (h) => {
         await h.tap('[data-act="grill-start"]', 300);
         await h.until(`/Which teams/.test(${text('.gq-q')})`);
@@ -66,7 +66,7 @@ module.exports = {
       vo: 'He posts it, and his team sees how it was grilled: what he answered, what he accepted, and what\'s still open.',
       run: async (h) => {
         await h.tap('[data-act="grill-post"]', 300);
-        await h.until(`/backend guild/i.test(${text('.i-t')})`); await h.wait(1200);
+        await h.until(`/backend guild/i.test(${text('.i-t')})`); await h.until('!!document.querySelector(".tl-gist")'); await h.wait(1200);   // the TL;DR for the team (1.7.0)
         const y = await h.page.evaluate(() => { const g = document.querySelector('.gcard'); return g ? g.getBoundingClientRect().top + scrollY - 70 : 600; });
         await h.scrollTo(y, 1800);
       } },
