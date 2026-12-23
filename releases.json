@@ -4,6 +4,32 @@
   "script": "GrillIt.js",
   "releases": [
     {
+      "version": "1.10.1",
+      "date": "2026-12-23",
+      "title": "One compact row",
+      "highlights": [
+        {
+          "icon": "🔥",
+          "title": "Icons in one line",
+          "text": "Grill further, vote, comments, listen, export and delete now share a single slim row."
+        },
+        {
+          "icon": "✦",
+          "title": "A smaller Ask AI",
+          "text": "The floating button is a round icon, so it covers less of what you read."
+        },
+        {
+          "icon": "📖",
+          "title": "More of the idea on screen",
+          "text": "The TL;DR starts higher, right under the row of icons."
+        }
+      ],
+      "changes": [
+        "The comments icon opens the field when nobody has commented yet",
+        "Delete still asks: the icon turns into Confirm before the second tap"
+      ]
+    },
+    {
       "version": "1.10.0",
       "date": "2026-12-23",
       "title": "Everything within reach",

@@ -2,6 +2,17 @@
 
 All notable changes to GrillIt. Generated from `releases.json`; edit that file, not this one.
 
+## 1.10.1 (2026-12-23): One compact row
+
+- 🔥 **Icons in one line**: Grill further, vote, comments, listen, export and delete now share a single slim row.
+- ✦ **A smaller Ask AI**: The floating button is a round icon, so it covers less of what you read.
+- 📖 **More of the idea on screen**: The TL;DR starts higher, right under the row of icons.
+
+**Changes**
+
+- The comments icon opens the field when nobody has commented yet
+- Delete still asks: the icon turns into Confirm before the second tap
+
 ## 1.10.0 (2026-12-23): Everything within reach
 
 - 🔥 **Actions at the top**: Grill further and the vote sit right under the title, so you never scroll to the end for them.
