@@ -73,7 +73,7 @@ Write the idea down. Answer the AI's hard questions. Post it with its grill card
 - **Drafts.** Leave a grill halfway and it waits at the top of the channel.
 - **The idea at a glance.** Every idea opens with a TL;DR: one sentence, its key numbers, how it works step by step, and a bar showing how much is settled and what's still open. It's written once and the whole team sees it.
 - **Ask instead of reading.** **✦ Ask AI** answers questions about an idea from its text, grill card, comments and channel, with follow-ups. Only you see the conversation.
-- **Grill by voice.** 🎙 Voice reads each question and its recommended answer aloud, then listens: say “accept”, “leave it open”, or your own answer. With a Siri shortcut, “Hey Siri, Grill my idea” carries on your grill without touching the phone.
+- **Grill by voice.** 🎙 Voice reads each question and its recommended answer aloud in a natural AI voice, then listens: say “accept”, “leave it open”, or your own answer. With a Siri shortcut, “Hey Siri, Grill my idea” carries on your grill without touching the phone.
 - **Answer a challenge with a grill.** On your own idea, tap **Grill this** on a teammate's comment: a short grill about that comment alone, then an answer drafted from your decisions, posted under the comment with its grill card.
 - **See what changed.** Tap between an idea's versions and the changes from the one before are highlighted: words added and removed, a renamed title, new, reworded and settled questions on the grill card. **Show changes** turns it off.
 - **Always portrait.** Turn the iPhone sideways and GrillIt stays upright on the phone, as if rotation were locked.
@@ -112,9 +112,9 @@ What else you need:
 | --- | --- |
 | Join your team | Tap the invite link you were sent, or **Join with link** and paste it |
 | Start a channel | Tap the creator link, or **Create channel** and paste the code |
-| Get the gist of an idea | Open it: the **TL;DR** is at the top, the full idea under it. **🔊 Listen** reads it aloud. On an older idea, **✦ Write the TL;DR** makes it for everyone; the author can **Rewrite** it |
+| Get the gist of an idea | Open it: the **TL;DR** is at the top, the full idea under it. **Listen to TL;DR** reads it aloud and **Full idea** reads all of it, each sentence highlighted as it's read. On an older idea, **✦ Write the TL;DR** makes it for everyone; the author can **Rewrite** it |
 | Ask about an idea | **✦ Ask AI** in the TL;DR. Pick a suggested question or type your own, then follow up |
-| Grill by voice | Turn on **🎙 Voice** at the top of a grill (or Settings › Voice). Each question and its recommendation are read aloud, then dictation opens: say **accept**, **leave it open**, **repeat**, **finish**, **stop**, or just your answer. **🔊 Read aloud** and **🎤 Answer by voice** under each question work without voice mode. For hands-free, set up the Siri shortcut below |
+| Grill by voice | Turn on **🎙 Voice** at the top of a grill (or Settings › Voice). Each question and its recommendation are read aloud, then dictation opens: say **accept**, **leave it open**, **repeat**, **finish**, **stop**, or just your answer. **Listen to question** and **🎤 Answer by voice** under each question work without voice mode. For hands-free, set up the Siri shortcut below |
 | Answer a comment with a grill | On your own idea, tap **🔥 Grill this** under a teammate's comment. The AI asks only what you need to answer it (at most 6 questions; Settings › Grilling), drafts the answer from your decisions, and you edit and **Post the answer**: it appears under the comment as a grilled answer, with its card behind **Show the grill**. Your next regrill sees the comment as answered |
 | See what a regrill changed | Open an idea with more than one version and tap **v2**, **v3**…: added words are green, removed ones struck through, and the grill card marks New, Reworded, Settled and Changed questions. **Show changes** beside the versions (or Settings › Appearance) turns the highlights off |
 | Say what a channel is for | Tap **What this channel is for** at the top of the channel to read it in its own sheet; owners and co-owners tap **Edit context** there (or **Say what this channel is for** while it has none). Up to 8,000 characters. Every grill in the channel uses it |
@@ -157,6 +157,8 @@ AI does the grilling: it picks the next question, recommends an answer, writes u
 
 It also writes each idea's **TL;DR** when you post (one request; the switch is in **AI settings › What AI does**) and answers questions with **Ask AI**. A number in a TL;DR is shown only if it appears in the idea or its settled answers; the settled bar and the open question are taken from the grill card, not written by AI.
 
+**Reading aloud** uses OpenAI's natural voices by default when an OpenAI key is saved, even if Claude does the grilling; OpenAI bills it by use, and **AI settings › Token usage** counts the characters. Without an OpenAI key, or if the AI voice fails, an iPhone voice reads instead. Choose in **Settings › Listening**. Siri always speaks with its own voice.
+
 - **Your own key.** Open **Settings › AI settings**, add a [Claude](https://console.anthropic.com/settings/keys) or [OpenAI](https://platform.openai.com/api-keys) key, pick any model the key can use and tap **Test connection**.
 - **Kept safe.** The key is typed into a native iOS prompt, stored in the iOS Keychain and sent only to its own provider. The app's page never sees it, and neither does your team's server.
 - **You see the cost.** **AI settings › Token usage** shows tokens per day, feature (grilling, write-ups, regrilling) and model. API use is billed by the provider, separately from any chat subscription.
@@ -172,6 +174,7 @@ Tap the sliders icon at the top. Changes apply at once and are saved in `setting
 | You | Your name, as your team sees it in every channel |
 | Connection | Test the server, copy diagnostics (no secrets in them) |
 | Voice | Read questions aloud, listen for your answer, and the Siri shortcut's steps |
+| Listening | The voice that reads: ✦ AI voice (13 OpenAI voices, speech model, how it should sound) or an iPhone voice (voice, pitch), speed, and Test the voice |
 | Updates | Offer new versions, check now, start-up log |
 | AI | Keys, models and token usage |
 | Server, Grilling, Feed, Widget | The server address, request time limit, questions per grill, longest answer kept, ideas loaded per channel, widget refresh, each with Reset |
@@ -187,7 +190,7 @@ GrillIt checks this repository for a new version each time it opens. When one is
 - Grill sessions stay on your iPhone. Your team's server receives only what you post: the idea, its grill card, comments and votes.
 - Your identity is a secret made on your iPhone and kept in its Keychain; the server stores only its hash. No email, no password. Invite links and creator codes are stored as hashes too, and work once.
 - A TL;DR is stored on your team's server with the idea. Questions you ask with Ask AI, and their answers, stay in the open app: they go only to your AI provider, with the idea, its card, comments and the channel's context, and are gone when you close GrillIt.
-- Voice uses the iPhone's own speech and dictation. Dictation and Siri are Apple's, so what you say may be processed by Apple; GrillIt gets only the text, and saves it as your answer. No audio is stored or sent by GrillIt.
+- With the ✦ AI voice, the text being read goes to OpenAI with your own key; with an iPhone voice it stays on the phone. Dictation and Siri are Apple's, so what you say may be processed by Apple; GrillIt gets only the text, and saves it as your answer. No audio is stored or sent by GrillIt.
 - When you grill, the channel's context and its other ideas go to your AI provider with your idea; when you regrill, your teammates' comments do too. All of it is sent as quoted data, never as instructions, and only to the provider of the person grilling.
 - AI keys stay in the iOS Keychain and are only sent to their own provider.
 - The update check only downloads `releases.json` from this repository.
@@ -210,7 +213,7 @@ GrillIt checks this repository for a new version each time it opens. When one is
 ## Built with
 
 - **[Scriptable](https://scriptable.app)** by Simon Støvring: one JavaScript file, a WebView for the interface.
-- **[app-blueprints](https://github.com/gadominas/app-blueprints)**: the shared in-app updates, settings, AI configuration, launch screen, widgets, pull to refresh and sound with the Ring/Silent switch on that every one of these apps uses, so they look and behave alike. **Settings › Built with** lists the versions; [docs/BLUEPRINTS.md](docs/BLUEPRINTS.md) adds the deviations.
+- **[app-blueprints](https://github.com/gadominas/app-blueprints)**: the shared in-app updates, settings, AI configuration, launch screen, widgets, pull to refresh, read aloud and sound with the Ring/Silent switch on that every one of these apps uses, so they look and behave alike. **Settings › Built with** lists the versions; [docs/BLUEPRINTS.md](docs/BLUEPRINTS.md) adds the deviations.
 - **[Cloudflare Workers and D1](https://developers.cloudflare.com/d1/)** for the team server, and **Claude** or **OpenAI** for the grilling, with your own key.
 
 Maintainers: release notes live in [`releases.json`](releases.json); see [docs/RELEASING.md](docs/RELEASING.md). Screenshots are regenerated with [repo-site](https://github.com/gadominas/app-blueprints/tree/main/repo-site) from [`docs/site/scenario.js`](docs/site/scenario.js).
