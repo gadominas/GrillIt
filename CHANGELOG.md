@@ -2,6 +2,17 @@
 
 All notable changes to GrillIt. Generated from `releases.json`; edit that file, not this one.
 
+## 1.10.0 (2026-12-23): Everything within reach
+
+- 🔥 **Actions at the top**: Grill further and the vote sit right under the title, so you never scroll to the end for them.
+- ✦ **Ask AI floats along**: The button stays on screen while you read, and moves up when something is read aloud.
+- 💬 **Straight to the comments**: One tap takes you to them. On a teammate's idea, Comment opens the field right away.
+
+**Changes**
+
+- Whole idea, Export and Delete are in the same row under the title
+- With the Larger text size, that row becomes two, so no label is cut
+
 ## 1.9.0 (2026-12-23): From idea to code
 
 - 🎨 **An icon for every idea**: AI picks one when you post, and for the ideas you already have. Tap your own to get another.

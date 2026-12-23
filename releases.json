@@ -4,6 +4,32 @@
   "script": "GrillIt.js",
   "releases": [
     {
+      "version": "1.10.0",
+      "date": "2026-12-23",
+      "title": "Everything within reach",
+      "highlights": [
+        {
+          "icon": "🔥",
+          "title": "Actions at the top",
+          "text": "Grill further and the vote sit right under the title, so you never scroll to the end for them."
+        },
+        {
+          "icon": "✦",
+          "title": "Ask AI floats along",
+          "text": "The button stays on screen while you read, and moves up when something is read aloud."
+        },
+        {
+          "icon": "💬",
+          "title": "Straight to the comments",
+          "text": "One tap takes you to them. On a teammate's idea, Comment opens the field right away."
+        }
+      ],
+      "changes": [
+        "Whole idea, Export and Delete are in the same row under the title",
+        "With the Larger text size, that row becomes two, so no label is cut"
+      ]
+    },
+    {
       "version": "1.9.0",
       "date": "2026-12-23",
       "title": "From idea to code",
