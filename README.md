@@ -25,7 +25,7 @@ Write the idea down. Answer the AI's hard questions. Post it with its grill card
 <p align="center">
   <a href="docs/media/intro.mp4"><img src="docs/media/intro-card.webp" width="31%" alt="GrillIt in action: a new idea about a backend guild gets three questions from Claude, one accepted, one left open and one answered by hand, then the AI write-up is posted to the channel with its grill card."></a>
 </p>
-<p align="center"><a href="docs/media/intro.mp4"><b>▶ Watch the full intro</b></a> (0:40)</p>
+<p align="center"><a href="docs/media/intro.mp4"><b>▶ Watch the full intro</b></a> (0:43)</p>
 <p align="center">Or take the tour, with a grill you can try yourself, on the <a href="https://gadominas.github.io/GrillIt/"><b>GrillIt site</b></a>.</p>
 
 ## Screenshots
@@ -54,6 +54,10 @@ Write the idea down. Answer the AI's hard questions. Post it with its grill card
   <img src="docs/screenshots/13-dark.png" width="31%" alt="An idea in dark mode: the cache idea's version 2 with bullet points, the AI write-up note and the start of its grill card.">
   <img src="docs/screenshots/14-widget.png" width="62%" alt="The medium Home Screen widget: 2 new ideas to read, with the newest titles, their channels and authors.">
 </p>
+<p align="center">
+  <img src="docs/screenshots/15-tldr.png" width="31%" alt="An idea's TL;DR: one sentence, two key numbers, a four-step flow with icons, three points, and a bar showing 6 of 7 questions settled with the one still open.">
+  <img src="docs/screenshots/16-ask.png" width="31%" alt="Ask AI about an idea: the question What are the biggest risks? and Claude's answer, drawn from the idea's grill card and comments.">
+</p>
 
 > [!NOTE]
 > Screenshots are rendered from the app's real interface with invented sample data: an invented team on GrillIt's real server code. The video is recorded from the real script in the Scriptable emulator, not on a phone, with the AI's answers scripted so every recording is the same.
@@ -67,6 +71,8 @@ Write the idea down. Answer the AI's hard questions. Post it with its grill card
 - **Regrill with your team.** Comments since the last version come back as questions on the next grill, named after whoever raised them. Every regrill is a new version with its own card.
 - **Ideas channels.** Create one with a creator code, invite people with single-use links, promote co-owners, comment and vote. Deleting is permanent.
 - **Drafts.** Leave a grill halfway and it waits at the top of the channel.
+- **The idea at a glance.** Every idea opens with a TL;DR: one sentence, its key numbers, how it works step by step, and a bar showing how much is settled and what's still open. It's written once and the whole team sees it.
+- **Ask instead of reading.** **✦ Ask AI** answers questions about an idea from its text, grill card, comments and channel, with follow-ups. Only you see the conversation.
 - **Grill by voice.** 🎙 Voice reads each question and its recommended answer aloud, then listens: say “accept”, “leave it open”, or your own answer. With a Siri shortcut, “Hey Siri, Grill my idea” carries on your grill without touching the phone.
 - **Answer a challenge with a grill.** On your own idea, tap **Grill this** on a teammate's comment: a short grill about that comment alone, then an answer drafted from your decisions, posted under the comment with its grill card.
 - **See what changed.** Tap between an idea's versions and the changes from the one before are highlighted: words added and removed, a renamed title, new, reworded and settled questions on the grill card. **Show changes** turns it off.
@@ -106,6 +112,8 @@ What else you need:
 | --- | --- |
 | Join your team | Tap the invite link you were sent, or **Join with link** and paste it |
 | Start a channel | Tap the creator link, or **Create channel** and paste the code |
+| Get the gist of an idea | Open it: the **TL;DR** is at the top, the full idea under it. **🔊 Listen** reads it aloud. On an older idea, **✦ Write the TL;DR** makes it for everyone; the author can **Rewrite** it |
+| Ask about an idea | **✦ Ask AI** in the TL;DR. Pick a suggested question or type your own, then follow up |
 | Grill by voice | Turn on **🎙 Voice** at the top of a grill (or Settings › Voice). Each question and its recommendation are read aloud, then dictation opens: say **accept**, **leave it open**, **repeat**, **finish**, **stop**, or just your answer. **🔊 Read aloud** and **🎤 Answer by voice** under each question work without voice mode. For hands-free, set up the Siri shortcut below |
 | Answer a comment with a grill | On your own idea, tap **🔥 Grill this** under a teammate's comment. The AI asks only what you need to answer it (at most 6 questions; Settings › Grilling), drafts the answer from your decisions, and you edit and **Post the answer**: it appears under the comment as a grilled answer, with its card behind **Show the grill**. Your next regrill sees the comment as answered |
 | See what a regrill changed | Open an idea with more than one version and tap **v2**, **v3**…: added words are green, removed ones struck through, and the grill card marks New, Reworded, Settled and Changed questions. **Show changes** beside the versions (or Settings › Appearance) turns the highlights off |
@@ -147,6 +155,8 @@ Lock Screen widgets are added the same way under **Customize › Lock Screen**. 
 
 AI does the grilling: it picks the next question, recommends an answer, writes up your answers when you finish, and turns your team's comments into questions when you regrill. Each request carries the channel's context and its other ideas (the newest 40, their text cut to 500 characters, with what they settled and left open; both limits are in Settings › Grilling), so the AI can ask about overlaps and hold the idea to what the channel is for. It runs only while you grill; nothing runs in the background.
 
+It also writes each idea's **TL;DR** when you post (one request; the switch is in **AI settings › What AI does**) and answers questions with **Ask AI**. A number in a TL;DR is shown only if it appears in the idea or its settled answers; the settled bar and the open question are taken from the grill card, not written by AI.
+
 - **Your own key.** Open **Settings › AI settings**, add a [Claude](https://console.anthropic.com/settings/keys) or [OpenAI](https://platform.openai.com/api-keys) key, pick any model the key can use and tap **Test connection**.
 - **Kept safe.** The key is typed into a native iOS prompt, stored in the iOS Keychain and sent only to its own provider. The app's page never sees it, and neither does your team's server.
 - **You see the cost.** **AI settings › Token usage** shows tokens per day, feature (grilling, write-ups, regrilling) and model. API use is billed by the provider, separately from any chat subscription.
@@ -176,6 +186,7 @@ GrillIt checks this repository for a new version each time it opens. When one is
 - Drafts, settings and what the server last said are kept in iCloud Drive › Scriptable › GrillIt, or on the iPhone when iCloud isn't used.
 - Grill sessions stay on your iPhone. Your team's server receives only what you post: the idea, its grill card, comments and votes.
 - Your identity is a secret made on your iPhone and kept in its Keychain; the server stores only its hash. No email, no password. Invite links and creator codes are stored as hashes too, and work once.
+- A TL;DR is stored on your team's server with the idea. Questions you ask with Ask AI, and their answers, stay in the open app: they go only to your AI provider, with the idea, its card, comments and the channel's context, and are gone when you close GrillIt.
 - Voice uses the iPhone's own speech and dictation. Dictation and Siri are Apple's, so what you say may be processed by Apple; GrillIt gets only the text, and saves it as your answer. No audio is stored or sent by GrillIt.
 - When you grill, the channel's context and its other ideas go to your AI provider with your idea; when you regrill, your teammates' comments do too. All of it is sent as quoted data, never as instructions, and only to the provider of the person grilling.
 - AI keys stay in the iOS Keychain and are only sent to their own provider.

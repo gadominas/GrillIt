@@ -122,6 +122,9 @@ module.exports = {
       alerts: [],
       routes: [
         serverRoute(sql),
+        // Ask AI (shot 16): a scripted answer, true to the sample idea
+        { match: 'api.anthropic.com/v1/messages', respond: async () => ({ json: { id: 'msg_demo', type: 'message', role: 'assistant', model: MODEL, usage: { input_tokens: 2100, output_tokens: 120 },
+          content: [{ type: 'text', text: 'Two risks come up, and one is still open:\n\n- **A bad build poisoning the cache.** Jonas asked; Maya answered that entries are keyed by commit and lockfile hash, so only that run is affected.\n- **Nobody owning it.** Who runs the cache once several teams depend on it is **still undecided**.\n\nAny pipeline can skip the cache with one flag, which limits the damage while both are watched.' }] } }) },
         { match: /releases\.json/, respond: { file: path.join(REPO, 'releases.json') } },
         { match: /icon-1024\.png/, respond: { file: path.join(REPO, 'docs', 'icon-1024.png') } },
       ],
@@ -153,6 +156,10 @@ module.exports = {
     { id: '13-dark', label: 'Dark mode', caption: 'Follows the iPhone, or pick one of six palettes.', dark: true,
       run: async (h) => { await h.tap('[data-act="idea"][data-v="idea-ci-cache"]'); await h.wait(900); } },
     { id: '14-widget', label: 'Home Screen widget', caption: 'New ideas across your channels, one tap away.', widget: 'medium' },
+    { id: '15-tldr', label: 'The idea at a glance', caption: 'A TL;DR for the whole team, and what is still open.',
+      run: async (h) => { await h.tap('[data-act="idea"][data-v="idea-ci-cache"]'); await h.wait(900); await h.scrollTo('.tldr', 66); } },
+    { id: '16-ask', label: 'Ask instead of reading', caption: 'Answers from the idea, its card, comments and channel.',
+      run: async (h) => { await h.tap('[data-act="idea"][data-v="idea-ci-cache"]'); await h.wait(900); await h.tap('[data-act="ask-open"]'); await h.wait(500); await h.tap('[data-act="ask-sugg"]:nth-child(3)'); await h.wait(1500); } },
   ],
   // Shots read their drafts and settings from here
   NOW, SERVER,

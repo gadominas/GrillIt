@@ -23,6 +23,19 @@ const CONTEXT = 'Ideas that make our platform teams faster: builds, releases, on
 
 const item = (branch, q, src, a, rec, raisedBy = '') => ({ q, why: '', rec: rec || a, a: src === 'open' ? '' : a, src, branch, raisedBy });
 
+// TL;DRs, by idea and version; every number is in the idea or its card
+const TLDR = {
+  'idea-ci-cache:2': { gist: 'Stop rebuilding the same modules: a shared cache spares backend pipelines the 20 minutes they repeat on every run.',
+    numbers: [{ value: '20 min', label: 'rebuilt on every run today' }, { value: '14 days', label: 'kept, then expired' }],
+    flow: [{ icon: '📦', text: 'A pipeline builds a module once' }, { icon: '🗄️', text: 'The result goes to the shared cache' }, { icon: '⚡', text: 'Every later run reuses it' }, { icon: '📈', text: 'Three pilots, then everyone' }],
+    points: [{ icon: '👥', label: 'For', text: 'Backend teams, who wait on CI the most.' }, { icon: '💶', label: 'Cost', text: 'Uses the object store we already pay for.' }, { icon: '🛡️', label: 'Safety', text: 'A bad build can only affect its own run; one flag skips the cache.' }],
+    provider: 'Claude', model: 'claude-haiku-5-5', by: 'Maya Ortiz', at: 1 },
+  'idea-wiki:1': { gist: 'Send every search to the new docs, so people stop landing on pages that moved years ago.',
+    numbers: [], flow: [{ icon: '🔎', text: 'Old search is still used' }, { icon: '↪️', text: 'Redirect for a quarter' }, { icon: '🔌', text: 'Switch it off' }],
+    points: [{ icon: '👥', label: 'For', text: 'Support and new joiners.' }, { icon: '📉', label: 'Problem', text: 'About one in three results is a dead page.' }],
+    provider: 'Claude', model: 'claude-haiku-5-5', by: 'Alex Kim', at: 1 },
+};
+
 const IDEAS = [
   { id: 'idea-ci-cache', ch: 'platform', author: 'maya', created: -3 * D, votes: { alex: 1, jonas: 1, priya: 1, sam: 1, lina: 1 },
     versions: [
@@ -109,7 +122,7 @@ function seed(NOW) {
     const last = i.versions[i.versions.length - 1];
     run('INSERT INTO ideas (id, channel_id, author_id, created_at, updated_at, current_version) VALUES (?, ?, ?, ?, ?, ?)', i.id, CH[i.ch], mid(i.ch, i.author), NOW + i.created, NOW + last.at, i.versions.length);
     i.versions.forEach((v, k) => {
-      run('INSERT INTO versions (idea_id, version, title, body, rewritten, created_at) VALUES (?, ?, ?, ?, ?, ?)', i.id, k + 1, v.title, v.body, v.rewritten ? 1 : 0, NOW + v.at);
+      run('INSERT INTO versions (idea_id, version, title, body, rewritten, created_at, tldr) VALUES (?, ?, ?, ?, ?, ?, ?)', i.id, k + 1, v.title, v.body, v.rewritten ? 1 : 0, NOW + v.at, TLDR[i.id + ':' + (k + 1)] ? JSON.stringify(TLDR[i.id + ':' + (k + 1)]) : null);
       const n = (s) => v.card.filter((x) => x.src === s).length;
       run('INSERT INTO grill_cards (idea_id, version, items, n_own, n_accepted, n_open, provider, model, summary) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)',
         i.id, k + 1, JSON.stringify(v.card), n('own'), n('accepted'), n('open'), 'Claude', 'claude-haiku-5-5', '');

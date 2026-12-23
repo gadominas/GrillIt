@@ -345,7 +345,7 @@ footer .links{display:flex;flex-wrap:wrap;gap:22px}
     </div>
     <div class="film-copy">
       <h2>From a rough idea to a post your team can trust</h2>
-      <p class="lead">Forty seconds in the real app: a rough idea goes in, three questions come back, and the post arrives with its grill card.</p>
+      <p class="lead">Forty seconds in the real app: a rough idea goes in, three questions come back, and the post arrives with a TL;DR and its grill card.</p>
       <ol class="chapters" id="chapters">
         <li><button type="button" data-t="0"><time>0:00</time>GrillIt opens on your team's channel</button></li>
         <li><button type="button" data-t="3"><time>0:03</time>Write the idea down, rough is fine</button></li>
@@ -353,7 +353,8 @@ footer .links{display:flex;flex-wrap:wrap;gap:22px}
         <li><button type="button" data-t="13.5"><time>0:13</time>Leave a question open for the team</button></li>
         <li><button type="button" data-t="17.5"><time>0:17</time>Answer one in your own words</button></li>
         <li><button type="button" data-t="25.3"><time>0:25</time>Claude writes it up from your answers, ready to edit</button></li>
-        <li><button type="button" data-t="30.8"><time>0:30</time>Post it, grill card included</button></li>
+        <li><button type="button" data-t="32"><time>0:32</time>Post it, grill card included</button></li>
+        <li><button type="button" data-t="34.5"><time>0:34</time>The team gets a TL;DR, written once for everyone</button></li>
       </ol>
       <p class="note">Recorded from the real app in the Scriptable emulator, with an invented team and scripted AI answers.</p>
     </div>
@@ -387,7 +388,7 @@ footer .links{display:flex;flex-wrap:wrap;gap:22px}
           <p>Claude turns his answers into a post. Alex changes a sentence, keeps the open question in it, and posts it to the channel.</p>
           <img class="inline-shot" width="390" height="844" src="assets/screens/04-review.webp" alt="The AI write-up in editable title and text fields, with Post to Platform ideas." loading="lazy"></li>
         <li class="step" data-s="2"><time>Monday afternoon</time><h3>The team sees how each idea was grilled</h3>
-          <p>Every post shows how many answers were the author's own, how many were accepted AI recommendations, and what's still open. Nobody has to ask “did you think about…”.</p>
+          <p>Every post shows how many answers were the author's own, how many were accepted AI recommendations, and what's still open. A TL;DR on top gives the gist, and anyone with a key can ask AI about the rest. Nobody has to ask “did you think about…”.</p>
           <img class="inline-shot" width="390" height="844" src="assets/screens/01-feed.webp" alt="The Platform ideas channel: four ideas, each with its counts of own, accepted and open answers." loading="lazy"></li>
         <li class="step" data-s="3"><time>Tuesday</time><h3>A challenge gets a grilled answer</h3>
           <p>Jonas asks what happens when a bad build poisons Maya's CI cache. She taps Grill this under his comment. Two questions later, Claude drafts her reply from her decisions; she edits it and posts it under his comment, its grill card one tap away.</p>
@@ -436,6 +437,8 @@ footer .links{display:flex;flex-wrap:wrap;gap:22px}
     <img src="assets/cards/12-update.webp" width="360" height="840" alt="Updates itself, with the three best changes." loading="lazy">
     <img src="assets/cards/09-launch.webp" width="360" height="840" alt="The launch screen." loading="lazy">
     <img class="wide" src="assets/cards/14-widget.webp" width="360" height="331" alt="The Home Screen widget with new ideas." loading="lazy">
+    <img src="assets/cards/15-tldr.webp" width="360" height="840" alt="The idea at a glance: a TL;DR with key numbers, a four-step flow and what is still open." loading="lazy">
+    <img src="assets/cards/16-ask.webp" width="360" height="840" alt="Ask instead of reading: a question about an idea and the answer from AI." loading="lazy">
   </div>
 </section>
 
@@ -458,7 +461,7 @@ await eval("(async () => {" + code + "\n})()");</div></div></li>
           <p class="lead">One person deploys the team's server once: a small Cloudflare Worker with a database, on the free plan, in about ten minutes. It stores posts, cards and comments; it never sees an AI key or a grill.</p>
           <div class="code" id="deploy"><button class="copy" type="button" data-copy="deploy">Copy</button>git clone https://github.com/gadominas/GrillIt && cd GrillIt
 worker/deploy.sh      # nine steps, safe to run again</div>
-          <p class="lead" style="margin-top:14px">The wizard signs you in to Cloudflare, creates the database, deploys the server and can issue your first creator code, for whoever starts a channel. A server set up before GrillIt 1.5.0 needs one more deploy for Grill this on a comment. The <a href="https://github.com/gadominas/GrillIt/blob/main/worker/README.md">server guide</a> has every step, and how to do it by hand.</p>
+          <p class="lead" style="margin-top:14px">The wizard signs you in to Cloudflare, creates the database, deploys the server and can issue your first creator code, for whoever starts a channel. A server set up before GrillIt 1.7.0 needs one more deploy to share TL;DRs with the team. The <a href="https://github.com/gadominas/GrillIt/blob/main/worker/README.md">server guide</a> has every step, and how to do it by hand.</p>
         </details>
       </div>
       <aside class="aside">
@@ -476,7 +479,7 @@ worker/deploy.sh      # nine steps, safe to run again</div>
   <div class="wrap">
     <h2>Yours, and your team's</h2>
     <ul>
-      <li><b>Grills stay on your iPhone</b><span>Your team's server only receives what you post: ideas and grilled answers with their cards, comments and votes.</span></li>
+      <li><b>Grills stay on your iPhone</b><span>Your team's server only receives what you post: ideas with their TL;DRs, grilled answers, cards, comments and votes. Questions you ask AI stay with you.</span></li>
       <li><b>Your key, your provider</b><span>The AI key lives in the iOS Keychain and goes only to Claude or OpenAI. You see every token it uses.</span></li>
       <li><b>No accounts</b><span>Your identity is a secret made on your iPhone. The server keeps only its hash, and invite links work once.</span></li>
       <li><b>Your team's own server</b><span>It runs on your team's Cloudflare account, so your ideas stay where your team decides.</span></li>
