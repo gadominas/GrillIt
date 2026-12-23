@@ -1,5 +1,18 @@
 {
   "url": "https://gadominas.github.io/GrillIt/",
-  "story": ["02-grill", "04-review", "01-feed", "06-comments", "05-regrill", "03-card"],
-  "poster": 31.5
+  "story": [
+    "02-grill",
+    "04-review",
+    "01-feed",
+    "06-comments",
+    "05-regrill",
+    "03-card"
+  ],
+  "poster": 31.5,
+  "builtFor": {
+    "screens": "1.5.2",
+    "video": "1.4.0",
+    "film": "1.5.2",
+    "page": "1.4.0"
+  }
 }
