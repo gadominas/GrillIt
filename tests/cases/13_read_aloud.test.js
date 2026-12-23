@@ -56,12 +56,16 @@ scenario('read aloud: the AI voice, highlighting, the player and its settings', 
   t.check(a.$('#player').hidden && !a.$('.tldr .rs'), 'Stop stops and clears the marks');
 
   t.step('C. The full idea; when the AI voice fails, the iPhone voice carries on');
+  s.sql.prepare("INSERT INTO comments (id, idea_id, version, member_id, body, created_at) SELECT 'c1', i.id, 1, i.author_id, 'Start with three pipelines.', 5 FROM ideas i").run();
+  a.tap('[data-act="refresh"]');
+  await a.until(() => /three pipelines/.test(a.text('.cmts')), 6000, 'a comment');
   broken = true;
   a.tap('[data-act="listenarticle"]');
   await a.until(() => said.length, 6000, 'the iPhone voice');
   t.check(/AI voice failed: Quota exceeded/.test(a.text('#toast')), 'it says why');
   await a.until(() => a.$('#player').hidden, 6000, 'the end');
   t.check(/By /.test(said.join(' ')) && /Keyed by commit\./.test(said.join(' ')) && /One flag skips it\./.test(said.join(' ')), 'title, author and every line are read');
+  t.check(/What was decided[\s\S]*Where does the cache live\?[\s\S]*storage we already pay for[\s\S]*Comments[\s\S]*Start with three pipelines/.test(said.join(' ')) && !/Still open/.test(said.join(' ')), 'then the decisions and the comments; nothing is open, so that part is left out');
   broken = false;
 
   t.step('D. Settings › Listening');

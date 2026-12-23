@@ -119,7 +119,7 @@ scenario('the team flow: create, invite, join, grill, post, comment, regrill', a
   await b.until(() => b.$('.icard'), 6000, 'the idea in the feed');
   b.tap('.icard');
   await b.until(() => b.$('#cb'), 6000, 'the idea page');
-  t.check(!b.$('[data-act="regrill"]'), 'only the author sees Regrill');
+  t.check(!b.$('[data-act="focus-open"]'), 'only the author sees Grill further');
   b.type('#cb', 'Duplicates the ADR board?');
   b.tap('[data-act="comment"]');
   await b.until(() => /Duplicates the ADR board/.test(b.text('.cmts') || ''), 6000, 'the comment');
@@ -130,7 +130,7 @@ scenario('the team flow: create, invite, join, grill, post, comment, regrill', a
   await a2.booted();
   await a2.until(() => a2.$('.icard'), 8000, 'the idea in the feed');
   a2.tap('.icard');
-  await a2.until(() => a2.$('[data-act="regrill"]'), 6000, 'Regrill');
+  await a2.until(() => a2.$('[data-act="focus-open"]'), 6000, 'Grill further');
 
   t.step('D2. Gediminas grills Bohdan\'s comment and answers it');
   await a2.until(() => /Duplicates the ADR board/.test(a2.text('.cmts') || ''), 6000, 'Bohdan\'s comment, fresh from the server');
@@ -152,7 +152,10 @@ scenario('the team flow: create, invite, join, grill, post, comment, regrill', a
   t.check(row && JSON.parse(row.card).items.length === 1, 'the server keeps the answer as a reply with its card');
 
   t.step('E0. And the regrill knows it is answered');
-  a2.tap('[data-act="regrill"]');
+  a2.tap('[data-act="focus-open"]');
+  await a2.until(() => a2.$('#focussheet.open [data-act="focus-go"]'), 2000, 'what to grill about');
+  t.check(/still open and your team's comments/.test(a2.text('#fhint')), 'with nothing chosen it is the regrill: open items and comments');
+  a2.tap('[data-act="focus-go"]');
   await a2.until(() => /duplicates the ADR board/.test(a2.text('.gq-q') || ''), 8000, 'the comment as a question');
   t.check(/raised by Bohdan/.test(a2.text('.gq .kick')), 'the question names who raised it');
   const rq = (a2.log.ai || []).filter((x) => /This is a regrill/.test(x.system));

@@ -8,7 +8,7 @@ module.exports = {
   locale: 'en_US',
 
   // A returning user: the team's server is set, the AI invitation was dismissed
-  settings: { cfg: { serverUrl: 'https://grillit.test' }, displayName: 'Gediminas', aiInvite: { off: true } },
+  settings: { cfg: { serverUrl: 'https://grillit.test' }, displayName: 'Gediminas', aiInvite: { off: true }, autoIcons: false },   // icons: scenario 14 turns them on
   // …and their data: one channel in the cache (as the server last said), no drafts yet
   seed: (h) => ({ files: {
     [h.path('cache.json')]: JSON.stringify({ at: Date.parse('2026-11-29T08:00:00Z'), channels: [{ id: 'ch-seed', name: 'Platform ideas', role: 'owner', memberId: 'm-seed',

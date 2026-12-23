@@ -6,7 +6,7 @@ The app follows the app-blueprints [testing recipe](https://github.com/gadominas
 # app-blueprints checked out next to this repository
 (cd ../app-blueprints/testkit && npm ci)
 node ../app-blueprints/testkit/bin/run.js        # lint, the blueprint packs, tests/cases
-node worker/test/run.mjs                         # the Worker alone: 67 checks (Node 22+)
+node worker/test/run.mjs                         # the Worker alone: 75 checks (Node 22+)
 ```
 
 | Scenario | What it covers |
@@ -22,6 +22,7 @@ node worker/test/run.mjs                         # the Worker alone: 67 checks (
 | 11 TL;DR and Ask AI | Posting writes the TL;DR for the team; an invented number is dropped; AI text is escaped; questions carry the idea, card, comments and channel as quoted data; follow-up, failure and Try again; a teammate without a key reads it |
 | 12 TL;DR, older server | Switch off: no request on posting; written by hand it stays on this iPhone, says so, and survives a refresh |
 | 13 read aloud | The AI voice by default with an OpenAI key; dictation opens only after the question was read; TL;DR and full idea marked in place; player, text view, pause, stop; a failed AI voice carries on with the iPhone's; Settings › Listening; characters counted |
+| 14 icon, focus, export | The icon is picked after posting, shared, and can be changed; the focus and the author's instructions reach the AI, the grill and the card; the Markdown keeps decided, open and discussed apart; the plan is optional and labelled; Copy gives what is shown |
 | 02 older server | The 1.1 app with a 1.0 server (no `/brief`): grilling works, without the channel's ideas, and says so |
 
 Screenshots and the intro video come from `docs/site/` (repo-site): `scenario.js` and `seed.js` for the cards, `video.js` for the video, recorded with repo-site's `record-video.js` and `video-card.js`.
