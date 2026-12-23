@@ -345,15 +345,15 @@ footer .links{display:flex;flex-wrap:wrap;gap:22px}
     </div>
     <div class="film-copy">
       <h2>From a rough idea to a post your team can trust</h2>
-      <p class="lead">Forty seconds in the real app: three sentences go in, three questions come back, and the post arrives with its grill card.</p>
+      <p class="lead">Forty seconds in the real app: a rough idea goes in, three questions come back, and the post arrives with its grill card.</p>
       <ol class="chapters" id="chapters">
         <li><button type="button" data-t="0"><time>0:00</time>GrillIt opens on your team's channel</button></li>
-        <li><button type="button" data-t="3.5"><time>0:03</time>Write the idea down, rough is fine</button></li>
-        <li><button type="button" data-t="10"><time>0:10</time>Accept the recommended answer</button></li>
-        <li><button type="button" data-t="16"><time>0:16</time>Leave a question open for the team</button></li>
-        <li><button type="button" data-t="20"><time>0:20</time>Answer one in your own words</button></li>
-        <li><button type="button" data-t="26"><time>0:26</time>Edit the write-up from your answers</button></li>
-        <li><button type="button" data-t="31"><time>0:31</time>Post it, grill card included</button></li>
+        <li><button type="button" data-t="3"><time>0:03</time>Write the idea down, rough is fine</button></li>
+        <li><button type="button" data-t="9"><time>0:09</time>Accept the recommended answer</button></li>
+        <li><button type="button" data-t="13.5"><time>0:13</time>Leave a question open for the team</button></li>
+        <li><button type="button" data-t="17.5"><time>0:17</time>Answer one in your own words</button></li>
+        <li><button type="button" data-t="25.3"><time>0:25</time>Claude writes it up from your answers, ready to edit</button></li>
+        <li><button type="button" data-t="30.8"><time>0:30</time>Post it, grill card included</button></li>
       </ol>
       <p class="note">Recorded from the real app in the Scriptable emulator, with an invented team and scripted AI answers.</p>
     </div>
@@ -381,7 +381,7 @@ footer .links{display:flex;flex-wrap:wrap;gap:22px}
       </div>
       <ol class="steps" id="steps">
         <li class="step on" data-s="0"><time>Monday, 9:10</time><h3>Alex writes down a rough idea</h3>
-          <p>A buddy for every new engineer's first month, in three sentences. Claude asks one question at a time and recommends an answer. Alex accepts two, writes one himself and leaves one open.</p>
+          <p>A buddy for every new engineer's first month, in two sentences. Claude asks one question at a time and recommends an answer. Alex accepts two, writes two himself and leaves one open.</p>
           <img class="inline-shot" width="390" height="844" src="assets/screens/02-grill.webp" alt="A grill in progress: Claude asks how Alex will know the buddy month worked, with its recommended answer and the buttons Accept, My answer and Leave open." loading="lazy"></li>
         <li class="step" data-s="1"><time>Monday, 9:16</time><h3>The write-up is waiting</h3>
           <p>Claude turns his answers into a post. Alex changes a sentence, keeps the open question in it, and posts it to the channel.</p>
@@ -389,11 +389,11 @@ footer .links{display:flex;flex-wrap:wrap;gap:22px}
         <li class="step" data-s="2"><time>Monday afternoon</time><h3>The team sees how each idea was grilled</h3>
           <p>Every post shows how many answers were the author's own, how many were accepted AI recommendations, and what's still open. Nobody has to ask “did you think about…”.</p>
           <img class="inline-shot" width="390" height="844" src="assets/screens/01-feed.webp" alt="The Platform ideas channel: four ideas, each with its counts of own, accepted and open answers." loading="lazy"></li>
-        <li class="step" data-s="3"><time>Tuesday</time><h3>Comments go where they matter</h3>
-          <p>On Maya's CI cache idea, Jonas asks about the one open risk and Priya suggests where to start. Two votes up, no meeting.</p>
-          <img class="inline-shot" width="390" height="844" src="assets/screens/06-comments.webp" alt="Comments and votes on the CI cache idea." loading="lazy"></li>
+        <li class="step" data-s="3"><time>Tuesday</time><h3>A challenge gets a grilled answer</h3>
+          <p>Jonas asks what happens when a bad build poisons Maya's CI cache. She taps Grill this under his comment. Two questions later, Claude drafts her reply from her decisions; she edits it and posts it under his comment, its grill card one tap away.</p>
+          <img class="inline-shot" width="390" height="844" src="assets/screens/06-comments.webp" alt="Jonas's comment on the CI cache idea, marked answered, with Maya's grilled answer under it: 1 own, 1 accepted, 0 open, 2 questions grilled by Claude, and Show the grill." loading="lazy"></li>
         <li class="step" data-s="4"><time>Thursday</time><h3>Comments come back as questions</h3>
-          <p>Alex regrills his wiki idea. Priya's comment is the first question, with her name on it, and Claude recommends how to answer it.</p>
+          <p>Alex regrills his wiki idea. Priya's comment is the first question, with her name on it, and Claude recommends how to answer it. A comment already answered with a grill goes in with its answer, so it isn't asked again.</p>
           <img class="inline-shot" width="390" height="844" src="assets/screens/05-regrill.webp" alt="A regrill: the first question is Priya's comment, raised by Priya Nair." loading="lazy"></li>
         <li class="step" data-s="5"><time>Friday</time><h3>Version 2 carries its answers</h3>
           <p>The new card shows who raised what and how it was settled. What's still open comes first, so the next conversation starts in the right place.</p>
@@ -406,7 +406,7 @@ footer .links{display:flex;flex-wrap:wrap;gap:22px}
 <!-- Explain (optional): the app's one idea a visitor must get, if it has one (GrillIt: the grill card's three labels) -->
 <section class="legend">
   <div class="wrap">
-    <div><h2>Every post, honestly labelled</h2><p class="lead" style="margin-top:18px">The grill card doesn't grade the idea. It shows how it was thought through, so your team can see the difference between “decided” and “nodded along”.</p></div>
+    <div><h2>Every post, honestly labelled</h2><p class="lead" style="margin-top:18px">The grill card doesn't grade the idea. It shows how it was thought through, so your team can see the difference between “decided” and “nodded along”. Grilled answers to comments carry one too.</p></div>
     <dl>
       <div class="k-own"><dt><i>own</i>The author's answer</dt><dd>Written by the person who pitched it. The strongest signal that they've thought it through.</dd></div>
       <div class="k-acc"><dt><i>accepted</i>An AI recommendation, accepted</dt><dd>One tap to agree with Claude or OpenAI. Fine for the obvious calls, and visible when there are many of them.</dd></div>
@@ -427,7 +427,7 @@ footer .links{display:flex;flex-wrap:wrap;gap:22px}
     <img src="assets/cards/03-card.webp" width="360" height="840" alt="The grill card travels: open items first, and what changed since the last version" loading="lazy">
     <img src="assets/cards/04-review.webp" width="360" height="840" alt="Written up from your answers: the editable AI write-up." loading="lazy">
     <img src="assets/cards/05-regrill.webp" width="360" height="840" alt="Comments become questions: a regrill question raised by a teammate." loading="lazy">
-    <img src="assets/cards/06-comments.webp" width="360" height="840" alt="Push on the open items: votes and comments." loading="lazy">
+    <img src="assets/cards/06-comments.webp" width="360" height="840" alt="Push on the open items: comments, votes and a grilled answer." loading="lazy">
     <img src="assets/cards/07-channels.webp" width="360" height="840" alt="Your team's channels, with new ideas counted." loading="lazy">
     <img src="assets/cards/08-members.webp" width="360" height="840" alt="Invite with one-time links: members and roles." loading="lazy">
     <img src="assets/cards/13-dark.webp" width="360" height="840" alt="Dark mode." loading="lazy">
@@ -451,18 +451,14 @@ footer .links{display:flex;flex-wrap:wrap;gap:22px}
           <li><div><h3>Paste the installer</h3><p>In Scriptable, tap <b>+</b>, paste these two lines, name the script <i>GrillIt Installer</i> and tap ▶.</p>
             <div class="code" id="loader"><button class="copy" type="button" data-copy="loader">Copy</button>const code = await new Request("https://raw.githubusercontent.com/gadominas/GrillIt/main/install.js").loadString();
 await eval("(async () => {" + code + "\n})()");</div></div></li>
-          <li><div><h3>Open GrillIt</h3><p>Tap <b>Open GrillIt</b>, add your team's server address in Settings, then tap the invite link you were sent. To post, add your Claude or OpenAI key in Settings › AI settings.</p></div></li>
+          <li><div><h3>Open GrillIt</h3><p>Tap <b>Open GrillIt</b>, add your team's server address in Settings › Connection, then tap the invite link you were sent. To post, add your Claude or OpenAI key in Settings › AI settings.</p></div></li>
         </ol>
         <details class="server">
           <summary>Setting it up for your team</summary>
           <p class="lead">One person deploys the team's server once: a small Cloudflare Worker with a database, on the free plan, in about ten minutes. It stores posts, cards and comments; it never sees an AI key or a grill.</p>
-          <div class="code" id="deploy"><button class="copy" type="button" data-copy="deploy">Copy</button>git clone https://github.com/gadominas/GrillIt && cd GrillIt/worker
-npx wrangler login
-npx wrangler d1 create grillit      # put the database_id it prints in wrangler.toml
-npx wrangler d1 execute grillit --remote --file=schema.sql
-npx wrangler secret put ADMIN_TOKEN  # a long random string, for creator codes
-npx wrangler deploy                  # prints your server's address</div>
-          <p class="lead" style="margin-top:14px">Then issue a creator code for whoever starts a channel. The <a href="https://github.com/gadominas/GrillIt/blob/main/worker/README.md">server guide</a> has every step.</p>
+          <div class="code" id="deploy"><button class="copy" type="button" data-copy="deploy">Copy</button>git clone https://github.com/gadominas/GrillIt && cd GrillIt
+worker/deploy.sh      # nine steps, safe to run again</div>
+          <p class="lead" style="margin-top:14px">The wizard signs you in to Cloudflare, creates the database, deploys the server and can issue your first creator code, for whoever starts a channel. A server set up before GrillIt 1.5.0 needs one more deploy for Grill this on a comment. The <a href="https://github.com/gadominas/GrillIt/blob/main/worker/README.md">server guide</a> has every step, and how to do it by hand.</p>
         </details>
       </div>
       <aside class="aside">
@@ -480,7 +476,7 @@ npx wrangler deploy                  # prints your server's address</div>
   <div class="wrap">
     <h2>Yours, and your team's</h2>
     <ul>
-      <li><b>Grills stay on your iPhone</b><span>Your team's server only receives what you post: the idea, its card, comments and votes.</span></li>
+      <li><b>Grills stay on your iPhone</b><span>Your team's server only receives what you post: ideas and grilled answers with their cards, comments and votes.</span></li>
       <li><b>Your key, your provider</b><span>The AI key lives in the iOS Keychain and goes only to Claude or OpenAI. You see every token it uses.</span></li>
       <li><b>No accounts</b><span>Your identity is a secret made on your iPhone. The server keeps only its hash, and invite links work once.</span></li>
       <li><b>Your team's own server</b><span>It runs on your team's Cloudflare account, so your ideas stay where your team decides.</span></li>
@@ -582,7 +578,7 @@ npx wrangler deploy                  # prints your server's address</div>
     if (auto) { auto = false; clear(); }            // a person took over: no more autoplay
     var a = b.dataset.a;
     if (a === 'own') {
-      if (!q.classList.contains('typing')) { q.classList.add('typing'); b.textContent = 'Save answer'; mine.focus(); return; }
+      if (!q.classList.contains('typing')) { q.classList.add('typing'); b.textContent = 'Save my answer'; mine.focus(); return; }
       var v = mine.value.trim(); if (!v) { mine.focus(); return; }
       b.textContent = 'My answer'; settle('own', v); return;
     }
