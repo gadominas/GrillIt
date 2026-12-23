@@ -4,6 +4,33 @@
   "script": "GrillIt.js",
   "releases": [
     {
+      "version": "1.9.0",
+      "date": "2026-12-23",
+      "title": "From idea to code",
+      "highlights": [
+        {
+          "icon": "🎨",
+          "title": "An icon for every idea",
+          "text": "AI picks one when you post, and for the ideas you already have. Tap your own to get another."
+        },
+        {
+          "icon": "🔥",
+          "title": "Grill further, your way",
+          "text": "Focus the next questions on security, new features, cost and more, or write your own instructions."
+        },
+        {
+          "icon": "🤖",
+          "title": "Export for coding agents",
+          "text": "One Markdown file with what's decided, what's open and the discussion, plus an optional implementation plan."
+        }
+      ],
+      "changes": [
+        "Whole idea reads the decisions, open questions and comments too",
+        "Grill further replaces Regrill: with nothing chosen it does the same",
+        "Needs the 1.4.0 server to share icons (re-run worker/deploy.sh); with an older one they stay on your iPhone"
+      ]
+    },
+    {
       "version": "1.8.0",
       "date": "2026-12-23",
       "title": "A natural voice",

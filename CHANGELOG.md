@@ -2,6 +2,18 @@
 
 All notable changes to GrillIt. Generated from `releases.json`; edit that file, not this one.
 
+## 1.9.0 (2026-12-23): From idea to code
+
+- 🎨 **An icon for every idea**: AI picks one when you post, and for the ideas you already have. Tap your own to get another.
+- 🔥 **Grill further, your way**: Focus the next questions on security, new features, cost and more, or write your own instructions.
+- 🤖 **Export for coding agents**: One Markdown file with what's decided, what's open and the discussion, plus an optional implementation plan.
+
+**Changes**
+
+- Whole idea reads the decisions, open questions and comments too
+- Grill further replaces Regrill: with nothing chosen it does the same
+- Needs the 1.4.0 server to share icons (re-run worker/deploy.sh); with an older one they stay on your iPhone
+
 ## 1.8.0 (2026-12-23): A natural voice
 
 - 🎧 **Natural AI voices**: Questions are now read by OpenAI's voices when you have an OpenAI key. Pick from 13 in Settings › Listening.
