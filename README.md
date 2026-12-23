@@ -67,6 +67,7 @@ Write the idea down. Answer the AI's hard questions. Post it with its grill card
 - **Regrill with your team.** Comments since the last version come back as questions on the next grill, named after whoever raised them. Every regrill is a new version with its own card.
 - **Ideas channels.** Create one with a creator code, invite people with single-use links, promote co-owners, comment and vote. Deleting is permanent.
 - **Drafts.** Leave a grill halfway and it waits at the top of the channel.
+- **Grill by voice.** 🎙 Voice reads each question and its recommended answer aloud, then listens: say “accept”, “leave it open”, or your own answer. With a Siri shortcut, “Hey Siri, Grill my idea” carries on your grill without touching the phone.
 - **Answer a challenge with a grill.** On your own idea, tap **Grill this** on a teammate's comment: a short grill about that comment alone, then an answer drafted from your decisions, posted under the comment with its grill card.
 - **See what changed.** Tap between an idea's versions and the changes from the one before are highlighted: words added and removed, a renamed title, new, reworded and settled questions on the grill card. **Show changes** turns it off.
 - **Always portrait.** Turn the iPhone sideways and GrillIt stays upright on the phone, as if rotation were locked.
@@ -105,6 +106,7 @@ What else you need:
 | --- | --- |
 | Join your team | Tap the invite link you were sent, or **Join with link** and paste it |
 | Start a channel | Tap the creator link, or **Create channel** and paste the code |
+| Grill by voice | Turn on **🎙 Voice** at the top of a grill (or Settings › Voice). Each question and its recommendation are read aloud, then dictation opens: say **accept**, **leave it open**, **repeat**, **finish**, **stop**, or just your answer. **🔊 Read aloud** and **🎤 Answer by voice** under each question work without voice mode. For hands-free, set up the Siri shortcut below |
 | Answer a comment with a grill | On your own idea, tap **🔥 Grill this** under a teammate's comment. The AI asks only what you need to answer it (at most 6 questions; Settings › Grilling), drafts the answer from your decisions, and you edit and **Post the answer**: it appears under the comment as a grilled answer, with its card behind **Show the grill**. Your next regrill sees the comment as answered |
 | See what a regrill changed | Open an idea with more than one version and tap **v2**, **v3**…: added words are green, removed ones struck through, and the grill card marks New, Reworded, Settled and Changed questions. **Show changes** beside the versions (or Settings › Appearance) turns the highlights off |
 | Say what a channel is for | Tap **What this channel is for** at the top of the channel to read it in its own sheet; owners and co-owners tap **Edit context** there (or **Say what this channel is for** while it has none). Up to 8,000 characters. Every grill in the channel uses it |
@@ -116,6 +118,21 @@ What else you need:
 | Undo an answer | In a grill, open **answered** and tap **Undo the last answer** |
 | Hand a channel over | Make someone a co-owner. When the owner leaves, the longest-standing co-owner becomes owner |
 | Remove something | Authors delete their whole idea; owners and co-owners can delete any idea or comment. Deleting is permanent |
+
+### Hands-free with Siri
+
+One shortcut, made once, lets Siri carry on your latest grill: it reads each question with its recommendation, listens for your answer, and stops when the write-up is ready for you to check and post in GrillIt. The steps are also in **Settings › Voice › Hands-free with Siri**.
+
+1. In **Shortcuts**, tap **+** and name the shortcut **Grill my idea**.
+2. Add Scriptable's **Run Script**: script **GrillIt**, parameter `voice`, **Show When Run** off. Add **Set Variable**: *Reply* to its *Shortcut Result*.
+3. Add **Repeat** (20 times). Inside it:
+   - **If** *Reply* **begins with** `Done`: **Speak Text** *Reply*, then **Stop This Shortcut**. **End If**.
+   - **Ask for Input**, Text, prompt *Reply*. (Asked by Siri, it's spoken and your answer is heard.)
+   - **Text**: `voice ` followed by *Provided Input*.
+   - **Run Script**: **GrillIt**, parameter that *Text*, **Show When Run** off. **Set Variable**: *Reply* to its *Shortcut Result*.
+4. Start an idea in GrillIt (or **Regrill**, or **Grill this** on a comment), leave the app, and say **“Hey Siri, Grill my idea”**.
+
+Siri understands the same words as voice mode: **accept** (or yes, okay, sounds good), **leave it open** (or skip, not sure), **repeat**, **finish**, **stop**; anything longer is saved as your own answer, word for word. A short "yes" accepts; "yes, but only for backend teams" is your answer. Each turn makes one AI request, so allow a few seconds per question. If iOS ends the shortcut while the AI is still thinking, your answers are saved: say it again and Siri carries on. With the iPhone locked, iOS may ask you to unlock it first. Voice understands its commands in English.
 
 ## Widget
 
@@ -144,6 +161,7 @@ Tap the sliders icon at the top. Changes apply at once and are saved in `setting
 | Appearance | Colours (Auto or six palettes), layout (Comfortable, Compact, Tiny), text size, headline font |
 | You | Your name, as your team sees it in every channel |
 | Connection | Test the server, copy diagnostics (no secrets in them) |
+| Voice | Read questions aloud, listen for your answer, and the Siri shortcut's steps |
 | Updates | Offer new versions, check now, start-up log |
 | AI | Keys, models and token usage |
 | Server, Grilling, Feed, Widget | The server address, request time limit, questions per grill, longest answer kept, ideas loaded per channel, widget refresh, each with Reset |
@@ -158,6 +176,7 @@ GrillIt checks this repository for a new version each time it opens. When one is
 - Drafts, settings and what the server last said are kept in iCloud Drive › Scriptable › GrillIt, or on the iPhone when iCloud isn't used.
 - Grill sessions stay on your iPhone. Your team's server receives only what you post: the idea, its grill card, comments and votes.
 - Your identity is a secret made on your iPhone and kept in its Keychain; the server stores only its hash. No email, no password. Invite links and creator codes are stored as hashes too, and work once.
+- Voice uses the iPhone's own speech and dictation. Dictation and Siri are Apple's, so what you say may be processed by Apple; GrillIt gets only the text, and saves it as your answer. No audio is stored or sent by GrillIt.
 - When you grill, the channel's context and its other ideas go to your AI provider with your idea; when you regrill, your teammates' comments do too. All of it is sent as quoted data, never as instructions, and only to the provider of the person grilling.
 - AI keys stay in the iOS Keychain and are only sent to their own provider.
 - The update check only downloads `releases.json` from this repository.
@@ -180,7 +199,7 @@ GrillIt checks this repository for a new version each time it opens. When one is
 ## Built with
 
 - **[Scriptable](https://scriptable.app)** by Simon Støvring: one JavaScript file, a WebView for the interface.
-- **[app-blueprints](https://github.com/gadominas/app-blueprints)**: the shared in-app updates, settings, AI configuration, launch screen, widgets and pull to refresh that every one of these apps uses, so they look and behave alike. **Settings › Built with** lists the versions; [docs/BLUEPRINTS.md](docs/BLUEPRINTS.md) adds the deviations.
+- **[app-blueprints](https://github.com/gadominas/app-blueprints)**: the shared in-app updates, settings, AI configuration, launch screen, widgets, pull to refresh and sound with the Ring/Silent switch on that every one of these apps uses, so they look and behave alike. **Settings › Built with** lists the versions; [docs/BLUEPRINTS.md](docs/BLUEPRINTS.md) adds the deviations.
 - **[Cloudflare Workers and D1](https://developers.cloudflare.com/d1/)** for the team server, and **Claude** or **OpenAI** for the grilling, with your own key.
 
 Maintainers: release notes live in [`releases.json`](releases.json); see [docs/RELEASING.md](docs/RELEASING.md). Screenshots are regenerated with [repo-site](https://github.com/gadominas/app-blueprints/tree/main/repo-site) from [`docs/site/scenario.js`](docs/site/scenario.js).
