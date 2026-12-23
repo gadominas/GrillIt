@@ -23,7 +23,7 @@
  */
 
 // This build's version. When releasing, bump it and add a matching entry to releases.json.
-const VERSION = '1.7.0';
+const VERSION = '1.8.0';
 const APP_ID = 'grillit';   // unique per app, never changes
 const REPO_RAW = 'https://raw.githubusercontent.com/gadominas/GrillIt/main/';
 const SCRIPT_FILE = 'GrillIt.js';   // the script's file name in the repository
@@ -44,6 +44,7 @@ const BLUEPRINTS = [
   { id: 'widgets', name: 'Widgets', version: '1.2.1', since: '1.0.0' },
   { id: 'ai-invitation', name: 'AI invitation', version: '1.2.2', since: '1.0.0' },
   { id: 'audio-playback', name: 'Sound with the Ring/Silent switch on', version: '1.0.2', since: '1.6.0' },
+  { id: 'read-aloud', name: 'Read aloud and reader', version: '1.2.4', since: '1.8.0' },
   { id: 'pull-to-refresh', name: 'Pull to refresh', version: '1.1.0', since: '1.5.2' },
 ];
 // What each blueprint is, shown when a Built with row is tapped (settings blueprint, Step 9).
@@ -57,6 +58,7 @@ const BLUEPRINT_ABOUT = {
   'widgets': { what: "The shared design for the app's Home Screen and Lock Screen widgets.", does: "Draws the app's logo and name, one headline figure or title, a few rows and an updated line, from the app's own data.", drives: "Every widget size, the Lock Screen versions, and the widget's settings.", why: "Widgets name their app, look like one family, say when their data is old, and never show a script error." },
   'ai-invitation': { what: "A short card that shows what AI adds to this app.", does: "While no AI key is set, it names three things AI can do here and takes you straight to adding a key; it comes back every few days at most, and Don't remind me again ends it.", drives: "The invitation at launch, and the hand-over to Settings › AI settings.", why: "Features that need a key are hidden without one, so they are easy to miss; this shows them without nagging or covering anything else." },
   'audio-playback': { what: "The rule that lets sound you asked for play with the Ring/Silent switch on.", does: "While the app reads, speaks or plays a sound you started, it tells iOS it is a media player, and gives sound back to other apps when it stops.", drives: "Reading aloud, spoken words, timer beeps and any other sound the app makes.", why: "Without it, iOS silently mutes the app while it looks as if it is playing." },
+  'read-aloud': { what: "The shared way the app reads text aloud, with an optional reader for articles.", does: "Reads posts, summaries or stories with an iPhone or AI voice, highlights the sentence being read, and shows how much is left.", drives: "The Listen buttons, the player at the bottom, the text view, the reader and Settings › Listening.", why: "You can listen hands-free and always know what is being read, from where, and for how long." },
   'pull-to-refresh': { what: "Pull the screen down from the top to load the latest data, as in any iPhone app.", does: "A small pill follows your finger, says when to let go, spins while the app fetches, and goes away once the new data is on screen.", drives: "The app's main screens; never a sheet, the launch screen, or a task that mustn't be interrupted.", why: "Without it you'd have to find a refresh button every time you want to check for something new." },
 };
 
@@ -224,6 +226,8 @@ async function loadData() {
 const settings = Object.assign(
   { aiProvider: "anthropic", lastSeen: {}, displayName: "", channel: "",
     checkUpdates: true,   // offer new versions from GitHub (asks again 2 days after "Later")
+    ttsModel: "gpt-4o-mini-tts", ttsVoice: "coral", ttsInstructions: "",   // read aloud: OpenAI's voices (speechEngine() picks the engine)
+    voiceURI: "", voiceRate: 1, voicePitch: 1, voiceGender: "all",
     theme: "auto", density: "comfortable", font: "sans", textSize: 1 },
   await load("settings", {})
 );
@@ -423,6 +427,7 @@ async function fetchModels(p) {
   const j = await r.loadJSON();
   if (j.error) throw new Error(j.error.message || "Couldn't load models");
   let list = (j.data || []).map(m => ({ id: m.id, name: m.display_name || m.id, t: m.created_at ? Date.parse(m.created_at) : (m.created || 0) * 1000 }));
+  if (p === "openai") settings.ttsModels = { at: Date.now(), list: list.filter(m => /tts/.test(m.id)).sort((a, b) => b.t - a.t).map(m => ({ id: m.id, name: m.id })) };   // for Settings › Listening
   if (p === "openai") list = list.filter(m => /^(gpt-|o\d|chatgpt-)/.test(m.id) && !/(audio|realtime|tts|transcribe|image|search|embedding|instruct|moderation)/.test(m.id));
   list.sort((a, b) => b.t - a.t);
   settings.models = settings.models || {};
@@ -669,7 +674,48 @@ async function finishGrill(d) {
   grillBusy[d.id] = false;
   d.updatedAt = Date.now(); saveAll(); push();
 }
-// ---------- voice: questions read aloud, answers spoken (1.6.0) ----------
+// ---------- read aloud (app-blueprints · read-aloud 1.2.4): OpenAI speech, and the system voice as the last resort ----------
+// Until it is chosen in Settings › Listening, the voice is the natural one when there is an OpenAI key.
+const speechEngine = () => settings.speechEngine || (keyFor("openai") ? "ai" : "device");
+const TTS_LEGACY_VOICES = ["alloy", "ash", "coral", "echo", "fable", "onyx", "nova", "sage", "shimmer"];   // all tts-1 and tts-1-hd can use
+async function aiSpeech(text) {
+  const key = keyFor("openai");
+  if (!key) throw new Error("AI voices need an OpenAI key");
+  const model = settings.ttsModel || "gpt-4o-mini-tts", legacy = /^tts-1/.test(model);
+  let voice = settings.ttsVoice || "coral";
+  if (legacy && !TTS_LEGACY_VOICES.includes(voice)) voice = "coral";
+  const body = { model, voice, input: String(text).slice(0, 4096), response_format: "mp3" };
+  if (!legacy && settings.ttsInstructions) body.instructions = String(settings.ttsInstructions).slice(0, 500);
+  const speed = Number(settings.voiceRate) || 1;
+  if (speed !== 1) body.speed = speed;
+  const r = new Request("https://api.openai.com/v1/audio/speech");
+  r.method = "POST"; r.timeoutInterval = 60;
+  r.headers = { "Authorization": "Bearer " + key, "Content-Type": "application/json" };
+  r.body = JSON.stringify(body);
+  const data = await r.load();
+  const code = r.response && r.response.statusCode;
+  if (code !== 200) {
+    let msg = `HTTP ${code}`;
+    try { msg = JSON.parse(data.toRawString()).error.message || msg; } catch (e) {}
+    throw new Error(msg);
+  }
+  recordUsage("openai", model, "speech", 0, 0, body.input.length);
+  return data.toBase64String();
+}
+async function readAloudBridge(m) {
+  switch (m.type) {
+    case "ttsaudio":   // one piece of AI speech, returned to the page as base64 MP3
+      try { call("__done", m.req, true, await aiSpeech(m.text)); }
+      catch (e) { startLog("AI voice: " + errText(e)); call("__done", m.req, false, String(e.message || e)); }
+      return true;
+    case "speak":   // fallback when the page can't speak: Scriptable's own system voice
+      if (m.text) Speech.speak(String(m.text).slice(0, 8000));
+      return true;
+  }
+  return false;
+}
+
+// ---------- voice: answers spoken (1.6.0) ----------
 // One parser for both ways of answering by voice: the app's voice mode (Scriptable's Dictation) and Siri (Shortcuts'
 // Ask for Input). A short command ("accept", "leave it open", "repeat", "finish", "stop") acts; anything else is the
 // author's own answer, word for word, so a long "yes, but only for the backend teams" is never mistaken for "accept".
@@ -978,7 +1024,6 @@ function draftForClient(d) {
     state: grillBusy[d.id] && d.state !== "writing" ? "thinking" : d.state, error: d.error || "", rewrite: d.rewrite, summary: d.summary || "",
     prevComments: d.prev ? (d.prev.comments || []).length : 0, maxQ: maxQ(d),
     replyTo: d.replyTo ? { id: d.replyTo.id, author: d.replyTo.author, body: d.replyTo.body } : null,
-    voice: d.state === "asking" && d.current ? voiceLine(d) : "",
     brief: d.brief ? { context: !!d.brief.context, ideas: (d.brief.ideas || []).length, partial: d.brief.partial || "" } : null, provider: PROVIDERS[d.provider || settings.aiProvider], updatedAt: d.updatedAt };
 }
 function clientState() {
@@ -998,9 +1043,12 @@ function clientState() {
     settings: {
       aiProvider: settings.aiProvider, hasKey: !!aiKey(), checkUpdates: settings.checkUpdates !== false, showChanges: settings.showChanges !== false,
       voiceMode: settings.voiceMode === true, voiceListen: settings.voiceListen !== false, autoTldr: settings.autoTldr !== false,
+      hasOpenAI: !!keyFor("openai"), speechEngine: speechEngine(), ttsModel: settings.ttsModel, ttsVoice: settings.ttsVoice, ttsInstructions: settings.ttsInstructions,
+      voiceURI: settings.voiceURI, voiceRate: settings.voiceRate, voicePitch: settings.voicePitch, voiceGender: settings.voiceGender,
       theme: settings.theme, density: settings.density, font: settings.font, textSize: settings.textSize,
       displayName: settings.displayName || "", channel: settings.channel || "",
     },
+    ttsModels: settings.ttsModels || null,
     palettes: PALETTES, version: VERSION, nativeShell: NATIVE_SHELL,
     blueprints: BLUEPRINTS, blueprintAbout: BLUEPRINT_ABOUT, appName: APP,
   };
@@ -1043,10 +1091,12 @@ function diagnostics() {
 }
 
 async function handle(m) {
+  if (await readAloudBridge(m)) return;
   const d = m.id && drafts[m.id];
   switch (m.type) {
     // ── shared: settings, AI configuration, updates ──
-    case "set": if (["theme", "density", "font", "textSize", "checkUpdates", "showChanges", "voiceMode", "voiceListen", "autoTldr"].includes(m.k)) settings[m.k] = m.v; break;
+    case "set": if (["theme", "density", "font", "textSize", "checkUpdates", "showChanges", "voiceMode", "voiceListen", "autoTldr",
+      "voiceURI", "voiceRate", "voicePitch", "voiceGender", "speechEngine", "ttsModel", "ttsVoice", "ttsInstructions"].includes(m.k)) settings[m.k] = m.v; break;
     case "state": return push();
     case "wake": return syncDrafts() ? push() : undefined;   // back on screen: Siri may have answered questions meanwhile
     case "update-later": pendingUpdate = null; snoozeUpdate(); return;   // asked again in 2 days
@@ -1273,12 +1323,11 @@ async function handle(m) {
       const r = applyVoice(d, said);
       startLog(`voice: ${r.kind}${r.said ? " (" + r.said + ")" : ""}`);
       if (r.kind === "answered") { push(); return grillStep(d); }
-      if (r.kind === "repeat") return call("__voiceSay", d.id, voiceLine(d), true);
-      if (r.kind === "finish") { if (!d.items.length) { toast("Answer at least one question first"); return call("__voiceSay", d.id, "Answer at least one question first. " + voiceLine(d), true); } return finishGrill(d); }
-      if (r.kind === "pause") { settings.voiceMode = false; saveAll(); push(); return toast("Voice paused. Your answers are saved."); }
-      return call("__voiceHeard", "");   // nothing caught: the page offers the microphone again
+      if (r.kind === "repeat") return call("__voiceAgain", d.id, "");
+      if (r.kind === "finish") return d.items.length ? finishGrill(d) : call("__voiceAgain", d.id, "Answer at least one question first.");
+      if (r.kind === "pause") { settings.voiceMode = false; saveAll(); push(); return call("__voiceHeard", "Voice paused. Your answers are saved."); }
+      return call("__voiceHeard", "I didn't catch that. Tap 🎤 to answer by voice.");
     }
-    case "voice-speak": if (m.text) Speech.speak(String(m.text).slice(0, 2000)); return;   // no voices in the page: Scriptable speaks
     case "grill-undo":
       if (!d || !d.items.length || grillBusy[d.id]) return;
       { const x = d.items.pop(); d.current = { q: x.q, why: x.why, rec: x.rec, branch: x.branch, raisedBy: x.raisedBy }; d.state = "asking"; d.rewrite = null; }
@@ -1361,87 +1410,6 @@ function clientApp() {
     return new Date(ts).toLocaleDateString(undefined, { month: "short", day: "numeric" });
   }
   const chOf = id => S.channels.find(c => c.id === id);
-  // ── Sound with the Ring/Silent switch on (app-blueprints · audio-playback 1.0.2), from the blueprint's snippet ──
-  // iOS mutes a page's sound while the switch is on, unless the page plays media. While the app is making sound
-  // the user asked for, it declares itself a media player (navigator.audioSession, iOS 17+); for speech and
-  // Web Audio a looping second of silence does the same on older iOS. Start inside a tap; stop with the sound.
-  const silentWav = secs => {   // silence as an 8 kHz WAV data URI
-    const n = Math.round(8000 * secs), buf = new Uint8Array(44 + n), dv = new DataView(buf.buffer);
-    const w = (o, t) => { for (let i = 0; i < t.length; i++) buf[o + i] = t.charCodeAt(i); };
-    w(0, "RIFF"); dv.setUint32(4, 36 + n, true); w(8, "WAVE"); w(12, "fmt "); dv.setUint32(16, 16, true); dv.setUint16(20, 1, true); dv.setUint16(22, 1, true);
-    dv.setUint32(24, 8000, true); dv.setUint32(28, 8000, true); dv.setUint16(32, 1, true); dv.setUint16(34, 8, true); w(36, "data"); dv.setUint32(40, n, true); buf.fill(128, 44);
-    let str = ""; buf.forEach(b => { str += String.fromCharCode(b); }); return "data:audio/wav;base64," + btoa(str);
-  };
-  const keepAwake = typeof Audio === "function" ? new Audio() : { play() {}, pause() {}, setAttribute() {} };
-  keepAwake.loop = true; keepAwake.setAttribute("playsinline", "");
-  let keepSrc = "", audioOffT = null;
-  function audioOn(kind) {
-    clearTimeout(audioOffT);
-    try { if (navigator.audioSession) navigator.audioSession.type = "playback"; } catch (e) {}
-    if (kind === "media") return;
-    try { if (!keepSrc) keepAwake.src = keepSrc = silentWav(1); const p = keepAwake.play(); if (p && p.catch) p.catch(() => {}); } catch (e) {}
-  }
-  function audioOff() {   // other apps' music can play again
-    clearTimeout(audioOffT);
-    try { keepAwake.pause(); } catch (e) {}
-    try { if (navigator.audioSession) navigator.audioSession.type = "auto"; } catch (e) {}
-  }
-  function audioOffSoon(ms) { clearTimeout(audioOffT); audioOffT = setTimeout(audioOff, ms); }
-
-  // ── voice (1.6.0): each question read aloud, then dictation for the answer ──
-  // The page speaks (Web Speech, in pieces of at most 220 characters: WebKit can stop part-way through long ones) and,
-  // when it has finished, asks Scriptable to listen (voice-listen → Dictation). Scriptable parses what was said.
-  let spokenKey = "", listening = false, listenKey = "", voiceGen = 0;   // listening counts only for the question it began on
-  const voiceKey = d => d.state === "asking" ? `${d.id}:${d.items.length}:${d.voice}` : `${d.id}:${d.state}`;
-  function pieces(text) {
-    const out = [];
-    (String(text).match(/[^.!?]+[.!?]*/g) || []).map(s => s.trim()).forEach(s => { const l = out[out.length - 1]; if (l && (l + " " + s).length <= 220) out[out.length - 1] = l + " " + s; else out.push(s.slice(0, 600)); });
-    return out.filter(Boolean);
-  }
-  function voiceStop() {
-    voiceGen++; listening = false;
-    try { if (window.speechSynthesis) speechSynthesis.cancel(); } catch (e) {}
-    audioOff();
-  }
-  function voiceSpeak(id, text, listen, done) {
-    const gen = ++voiceGen; listening = false;
-    const after = () => {
-      if (gen !== voiceGen) return;
-      const d = S.drafts.find(x => x.id === id);
-      if (listen && nav.screen === "grill" && d && d.state === "asking") { audioOff(); listening = true; listenKey = voiceKey(d); render(); send("voice-listen", { id }); }
-      else { audioOffSoon(1500); if (done) done(); }
-    };
-    if (!text) return after();
-    audioOn("speech");
-    const syn = window.speechSynthesis, U = window.SpeechSynthesisUtterance;
-    if (!syn || !U) {   // no voices in this page: Scriptable speaks, and listening waits about as long as the words take
-      send("voice-speak", { text });
-      return void setTimeout(after, Math.min(30000, 900 + text.split(/\s+/).length * 380));
-    }
-    try { syn.cancel(); } catch (e) {}
-    const ps = pieces(text);
-    const next = i => {
-      if (gen !== voiceGen) return;
-      if (i >= ps.length) return after();
-      const u = new U(ps[i]); u.rate = 1; u.lang = /^en/i.test(navigator.language || "") ? navigator.language : "en-US";
-      u.onend = () => next(i + 1); u.onerror = () => next(i + 1);
-      try { syn.speak(u); } catch (e) { next(i + 1); }
-    };
-    setTimeout(() => next(0), 60);   // speaking right after cancel() can be dropped on iOS (read-aloud, Pitfalls)
-  }
-  // After each render of the grill: read a new question (or say the write-up is ready) once, in voice mode
-  function voiceAfterRender() {
-    if (tldrReading && (nav.screen !== "idea" || tldrReading.split("|")[0] !== nav.idea)) { tldrReading = ""; voiceStop(); }
-    if (nav.screen !== "grill") { if (spokenKey || listening) { spokenKey = ""; voiceStop(); } return; }
-    const d = S.drafts.find(x => x.id === nav.draft);
-    if (!S.settings.voiceMode || !d) return;
-    const k = voiceKey(d);
-    if (k === spokenKey) return;
-    if (d.state === "asking" && d.voice) { spokenKey = k; voiceSpeak(d.id, d.voice, S.settings.voiceListen); }
-    else if (d.state === "review") { spokenKey = k; voiceSpeak(d.id, d.replyTo ? `Your answer to ${d.replyTo.author} is written. Check it, then post it.` : "Your write-up is ready. Check it, then post it.", false); }
-  }
-  window.__voiceSay = (id, text, listen) => { if (S.settings.voiceMode || listen) voiceSpeak(id, text, listen); };
-  window.__voiceHeard = () => { listening = false; render(); window.toast("I didn't catch that. Tap 🎤 to answer by voice."); };
   // Loading: an animation; after 8 s (pure CSS) Try again and the log; a failure shows at once, with its reason.
   function loaderHTML(label, retry, err) {
     return `<div class="loading ${err ? "stuck" : ""}" role="status"><div class="embers" aria-hidden="true"><i></i><i></i><i></i></div><b class="ld-t">${err ? "Couldn't load this" : esc(label)}</b>
@@ -1562,7 +1530,9 @@ function clientApp() {
             <li><b>Text</b>: <code>voice </code> followed by <i>Provided Input</i>.</li>
             <li><b>Run Script</b>: <b>GrillIt</b>, parameter that <i>Text</i>, <b>Show When Run</b> off; <b>Set Variable</b> <i>Reply</i> to its <i>Shortcut Result</i>.</li></ul></li>
           <li>Start an idea in GrillIt (or tap Regrill, or Grill this on a comment), then say <b>“Hey Siri, Grill my idea”</b>. Siri reads each question and listens; you check and post the write-up in the app.</li>
-        </ol></details>
+        </ol><p class="note">Siri speaks with its own voice, not the one under Listening; choose it in iOS Settings, under Siri.</p></details>
+      <h3 class="sec">Listening</h3>
+      ${listenHTML()}
       <h3 class="sec">Updates</h3>
       ${S.nativeShell
         ? `<div class="srow"><div class="grow"><b>Updates</b><small class="muted">You have GrillIt ${esc(S.version)}. New versions come through the App Store (or TestFlight).</small></div></div>`
@@ -1584,7 +1554,7 @@ function clientApp() {
   // ---- AI settings (app-blueprints · ai-configuration 1.0.2) ----
   let aiOpen = false, aiArmed = null; const aiLoading = new Set();
   const PN = { anthropic: "Claude", openai: "OpenAI" };
-  const FEAT = { grill: "Grilling", regrill: "Regrilling", "grill-rewrite": "Write-ups", "grill-comment": "Grilled comments", "grill-comment-reply": "Answers to comments", tldr: "TL;DRs", chat: "Questions about ideas", test: "Connection tests", other: "Other" };
+  const FEAT = { grill: "Grilling", regrill: "Regrilling", "grill-rewrite": "Write-ups", "grill-comment": "Grilled comments", "grill-comment-reply": "Answers to comments", tldr: "TL;DRs", chat: "Questions about ideas", speech: "Read aloud", test: "Connection tests", other: "Other" };
   const fmtN = n => n >= 1e6 ? (n / 1e6).toFixed(2) + "M" : n >= 1e4 ? Math.round(n / 1e3) + "k" : n >= 1e3 ? (n / 1e3).toFixed(1) + "k" : String(n);
   function arm(key) { aiArmed = key; renderAI(); setTimeout(() => { if (aiArmed === key) { aiArmed = null; renderAI(); } }, 3500); }
   function usageBlock(p, P) {
@@ -1595,7 +1565,7 @@ function clientApp() {
     const month = S.ai.today.slice(0, 7);
     const monthTot = Object.entries(P.days).filter(([k]) => k.startsWith(month)).reduce((n, [, x]) => n + x.in + x.out, 0);
     const rows = (obj, label) => Object.entries(obj).sort((x, y) => (y[1].in + y[1].out) - (x[1].in + x[1].out))
-      .map(([k, x]) => `<tr><td>${esc(label(k))}</td><td>${x.calls}</td><td>${fmtN(x.in)}</td><td>${fmtN(x.out)}</td></tr>`).join("");
+      .map(([k, x]) => `<tr><td>${esc(label(k))}</td><td>${x.calls}</td>${x.chars && !x.in ? `<td colspan="2">${fmtN(x.chars)} characters</td>` : `<td>${fmtN(x.in)}</td><td>${fmtN(x.out)}</td>`}</tr>`).join("");
     return `<div class="ucard"><div class="aic-h"><b>${PN[p]}</b><span class="muted small">${P.calls} request${P.calls === 1 ? "" : "s"}</span></div>
       <div class="ustat"><div><b>${fmtN(P.in + P.out)}</b><small>total tokens</small></div><div><b>${fmtN(P.in)}</b><small>input</small></div><div><b>${fmtN(P.out)}</b><small>output</small></div></div>
       <p class="note">Today ${fmtN(tot(S.ai.today))} tokens — this month ${fmtN(monthTot)} tokens</p>
@@ -1848,7 +1818,7 @@ function clientApp() {
     const t = $("#toast"); t.textContent = msg; t.classList.add("on");
     clearTimeout(window.__tt); window.__tt = setTimeout(() => t.classList.remove("on"), 3200);
   };
-  const lockBody = () => document.body.classList.toggle("locked", !!askId || aiOpen || cfgOpen || !!chOpen || !!ctxEdit || !!ctxView || logOpen);
+  const lockBody = () => document.body.classList.toggle("locked", raOpen || !!askId || aiOpen || cfgOpen || !!chOpen || !!ctxEdit || !!ctxView || logOpen);
 
   // ---- icons ----
   const BACK = `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg>`;
@@ -2012,10 +1982,7 @@ function clientApp() {
   }
   // ---- the TL;DR (1.7.0): the idea at a glance. AI writes the words; the settled bar and the open question come
   // straight from the grill card. ----
-  let tldrReading = "";
   const shownVer = i => (i.versions || []).find(x => x.version === ideaVer[i.id]) || (i.versions || [])[0];
-  const tldrWords = (t, open) => [t.gist].concat(t.points.map(x => (x.label ? x.label + ": " : "") + x.text), open ? ["Still open: " + open.q] : [])
-    .map(x => /[.!?]$/.test(x) ? x : x + ".").join(" ");
   function tldrHTML(i, v) {
     const items = (v.card && v.card.items) || [], n = items.length, own = items.filter(x => x.src === "own").length, acc = items.filter(x => x.src === "accepted").length;
     const opens = items.filter(x => x.src === "open"), t = v.tldr, st = (S.tldrState || {})[i.id + ":" + v.version], key = S.settings.hasKey;
@@ -2023,18 +1990,19 @@ function clientApp() {
         <div class="tl-mh"><b>${n - opens.length} of ${n}</b> questions settled</div>
         <div class="tl-bar">${own ? `<i class="own" style="flex:${own}"></i>` : ""}${acc ? `<i class="accepted" style="flex:${acc}"></i>` : ""}${opens.length ? `<i class="open" style="flex:${opens.length}"></i>` : ""}</div>
         <div class="tl-leg">${own ? `<span class="own">${own} own</span>` : ""}${acc ? `<span class="accepted">${acc} accepted</span>` : ""}${opens.length ? `<span class="open">${opens.length} open</span>` : ""}</div></div>` : "";
-    const still = opens.length ? `<div class="tl-open"><small>Still open${opens.length > 1 ? ` · 1 of ${opens.length}` : ""}</small><p>${esc(opens[0].q)}</p></div>` : "";
+    const still = opens.length ? `<div class="tl-open"><small>Still open${opens.length > 1 ? ` · 1 of ${opens.length}` : ""}</small><p>${part("tldr", i.id + ":" + v.version, "open", esc(opens[0].q))}</p></div>` : "";
+    const rid = i.id + ":" + v.version, say = (key, plain) => part("tldr", rid, key, plain);
     let body;
-    if (t) body = `<p class="tl-gist">${esc(t.gist)}</p>
+    if (t) body = `<p class="tl-gist">${say("gist", esc(t.gist))}</p>
+        <div class="tl-listen"><button class="lsbtn" data-act="listentldr">${SPK}Listen to TL;DR</button></div>
         ${(t.numbers || []).length ? `<div class="tl-nums">${t.numbers.map(x => `<div><b>${esc(x.value)}</b><small>${esc(x.label)}</small></div>`).join("")}</div>` : ""}
-        ${(t.flow || []).length > 1 ? `<ol class="tl-flow" aria-label="How it works">${t.flow.map(x => `<li><i aria-hidden="true">${esc(x.icon)}</i><span>${esc(x.text)}</span></li>`).join("")}</ol>` : ""}
-        ${(t.points || []).length ? `<ul class="tl-points">${t.points.map(x => `<li><i aria-hidden="true">${esc(x.icon)}</i><span>${x.label ? `<b>${esc(x.label)}</b> ` : ""}${esc(x.text)}</span></li>`).join("")}</ul>` : ""}`;
+        ${(t.flow || []).length > 1 ? `<ol class="tl-flow" aria-label="How it works">${t.flow.map((x, k) => `<li><i aria-hidden="true">${esc(x.icon)}</i><span>${say("f" + k, esc(x.text))}</span></li>`).join("")}</ol>` : ""}
+        ${(t.points || []).length ? `<ul class="tl-points">${t.points.map((x, k) => `<li><i aria-hidden="true">${esc(x.icon)}</i><span>${say("p" + k, `${x.label ? `<b>${esc(x.label)}</b> ` : ""}${esc(x.text)}`)}</span></li>`).join("")}</ul>` : ""}`;
     else if (st === "busy") body = `<p class="tl-wait"><span class="busy-dot"></span>✦ ${esc(PN[S.ai.provider])} is writing the TL;DR…</p>`;
     else if (st) body = `<p class="err">The TL;DR didn't come: ${esc(st)}</p><button class="sm primary" data-act="tldr">Try again</button>`;
     else body = key ? `<button class="sm primary" data-act="tldr">✦ Write the TL;DR</button><p class="note">One AI request, then everyone in the channel sees it.</p>`
       : `<p class="note">No TL;DR yet. Anyone here with an AI key can write it for everyone.</p>`;
-    const k = i.id + "|" + v.version;
-    return `<section class="tldr" aria-label="TL;DR"><div class="tl-h"><b>TL;DR</b>${t ? `<div class="tl-tools"><button class="link small" data-act="ask-open">✦ Ask AI</button><button class="link small" data-act="tldr-listen">${tldrReading === k ? "◼ Stop" : "🔊 Listen"}</button>${i.mine && key ? `<button class="link small" data-act="tldr" aria-label="Write the TL;DR again">↻ Rewrite</button>` : ""}</div>` : ""}</div>
+    return `<section class="tldr" aria-label="TL;DR"><div class="tl-h"><b>TL;DR</b>${t ? `<div class="tl-tools"><button class="link small" data-act="ask-open">✦ Ask AI</button>${i.mine && key ? `<button class="link small" data-act="tldr" aria-label="Write the TL;DR again">↻ Rewrite</button>` : ""}</div>` : ""}</div>
       ${body}${meter}${still}
       ${t ? `<p class="ai-note">✦ AI TL;DR by ${esc(t.provider || "AI")}${t.local ? " · on this iPhone only, until your server is updated" : ""}</p>` : ""}
       <button class="ask-open" data-act="ask-open"><span>✦ Ask AI about this idea</span><i aria-hidden="true">›</i></button></section>`;
@@ -2115,8 +2083,8 @@ function clientApp() {
       <p class="i-m muted">${esc(i.authorName)}${i.authorFormer ? " (former member)" : ""} · version ${v.version} of ${vs.length} · ${rel(v.createdAt)}</p>
       ${verSeg}
       ${tldrHTML(i, v)}
-      <h3 class="lh full-h">The full idea</h3>
-      ${d && (d.added || d.removed) ? `<div class="i-body d-body">${diffHTML(d.ops)}</div>` : `<div class="i-body">${paras(v.body)}</div>`}
+      <div class="full-h"><h3 class="lh">The full idea</h3><button class="lsbtn" data-act="listenarticle" aria-label="Listen to the full idea">${SPK}Full idea</button></div>
+      ${reading("article", i.id + ":" + v.version) ? `<div class="i-body">${ideaReading(i.id + ":" + v.version, v)}</div>` : d && (d.added || d.removed) ? `<div class="i-body d-body">${diffHTML(d.ops)}</div>` : `<div class="i-body">${paras(v.body)}</div>`}
       ${v.rewritten ? `<p class="ai-note">✦ AI write-up by ${esc(card.provider || "AI")} from the author's answers, edited by the author</p>` : ""}
       <section class="gcard"><div class="gc-h"><b>Grill card</b><small class="muted">✦ grilled by ${esc(card.provider || "AI")}${card.model ? " · " + esc(card.model) : ""}</small></div>
         ${countsHTML(card.counts || {})}${card.summary ? `<p class="note">${esc(card.summary)}</p>` : ""}
@@ -2146,12 +2114,12 @@ function clientApp() {
     else if (d.state === "asking" && d.current) {
       const c = d.current;
       body = `<div class="gq"><small class="kick">Question ${n + 1}${c.branch ? " · " + esc(c.branch) : ""}${c.raisedBy ? " · raised by " + esc(c.raisedBy) : ""}</small>
-        <h3 class="gq-q">${esc(c.q)}</h3>${c.why ? `<p class="gq-why">${esc(c.why)}</p>` : ""}
-        <div class="rec"><small>✦ Recommended by ${prov}</small><p>${esc(c.rec)}</p></div>
+        <h3 class="gq-q">${part("question", d.id, "q", esc(c.q))}</h3>${c.why ? `<p class="gq-why">${part("question", d.id, "why", esc(c.why))}</p>` : ""}
+        <div class="rec"><small>✦ Recommended by ${prov}</small><p>${part("question", d.id, "rec", esc(c.rec))}</p></div>
         ${answerOpen ? `<textarea id="ga" class="in" rows="4" placeholder="Your answer">${esc(val("ga"))}</textarea>
           <div class="acts-row"><button class="primary" data-act="ans-own">Save my answer</button><button class="sm" data-act="ans-cancel">Cancel</button></div>`
         : `<div class="gq-acts"><button class="primary" data-act="ans-acc">Accept</button><button class="sm" data-act="ans-open-box">My answer</button><button class="sm" data-act="ans-leave">Leave open</button></div>`}
-        <div class="vrow2">${listening && listenKey === voiceKey(d) ? `<span class="listening"><i></i>Listening: say accept, leave it open, or your answer</span>` : `<button class="sm vb" data-act="voice-read" aria-label="Read the question aloud">🔊 Read aloud</button><button class="sm vb" data-act="voice-mic" aria-label="Answer by voice">🎤 Answer by voice</button>`}</div>
+        <div class="vrow2">${listening && listenKey === voiceKey(d) ? `<span class="listening"><i></i>Listening: say accept, leave it open, or your answer</span>` : `<button class="sm vb" data-act="voice-read" aria-label="Listen to the question">${SPK}Listen to question</button><button class="sm vb" data-act="voice-mic" aria-label="Answer by voice">🎤 Answer by voice</button>`}</div>
       </div>`;
     } else if (d.state === "review" && d.rewrite) {
       const rw = d.rewrite, c = chOf(d.ch) || {};
@@ -2247,6 +2215,7 @@ function clientApp() {
     const t = e.target.closest("[data-act]");
     if (!t) return;
     const act = t.dataset.act, v = t.dataset.v;
+    if (readAloudAct(act, t, e)) return;
     const d = nav.draft && S.drafts.find(x => x.id === nav.draft);
     switch (act) {
       // navigation
@@ -2272,13 +2241,12 @@ function clientApp() {
         if (armOnce("dd" + v, render)) { send("grill-discard", { id: v }); if (nav.screen === "grill") { nav = { screen: "feed", ch: nav.ch }; render(); } }
         break;
       case "ans-acc": if (d) { send("grill-answer", { id: d.id, kind: "accepted" }); d.state = "thinking"; render(); } break;
-      case "voice-toggle": {   // inside the tap: the question is read at once (iOS starts sound only from a tap)
+      case "voice-toggle":   // inside the tap: the question is read at once (iOS starts sound only from a tap)
         S.settings.voiceMode = !S.settings.voiceMode; send("set", { k: "voiceMode", v: S.settings.voiceMode });
-        if (!S.settings.voiceMode) { voiceStop(); render(); break; }
+        if (!S.settings.voiceMode && tts.on) stopSpeaking();
         spokenKey = ""; render(); break;
-      }
-      case "voice-read": if (d && d.voice) { spokenKey = voiceKey(d); voiceSpeak(d.id, d.voice, false); } break;
-      case "voice-mic": if (d) { voiceGen++; try { if (window.speechSynthesis) speechSynthesis.cancel(); } catch (x) {} audioOff(); listening = true; listenKey = voiceKey(d); render(); send("voice-listen", { id: d.id }); } break;
+      case "voice-read": if (d && d.current) speakQuestion(d, false); break;
+      case "voice-mic": if (d) startListening(voiceKey(d)); break;
       case "ans-leave": if (d) { send("grill-answer", { id: d.id, kind: "open" }); d.state = "thinking"; render(); } break;
       case "ans-open-box": answerOpen = true; render(); setTimeout(() => { const x = $("#ga"); if (x) x.focus(); }, 50); break;
       case "ans-cancel": answerOpen = false; render(); break;
@@ -2369,12 +2337,8 @@ function clientApp() {
       case "toggle": S.settings[v] = !S.settings[v]; send("set", { k: v, v: S.settings[v] }); renderCfg(); renderAI(); render(); break;
       // the TL;DR and Ask AI
       case "tldr": { const i = S.ideas[nav.idea], cv = i && shownVer(i); if (cv) send("tldr", { idea: i.id, v: cv.version }); break; }
-      case "tldr-listen": {
-        const i = S.ideas[nav.idea], cv = i && shownVer(i); if (!cv || !cv.tldr) break;
-        const k = i.id + "|" + cv.version;
-        if (tldrReading === k) { tldrReading = ""; voiceStop(); render(); break; }
-        tldrReading = k; voiceSpeak(i.id, tldrWords(cv.tldr, ((cv.card || {}).items || []).find(x => x.src === "open")), false, () => { tldrReading = ""; render(); }); render(); break;
-      }
+      case "listentldr": { const i = S.ideas[nav.idea], cv = i && shownVer(i); if (cv && cv.tldr) speak(i.authorName, tldrItems(i, cv), undefined, "tldr"); break; }
+      case "listenarticle": { const i = S.ideas[nav.idea], cv = i && shownVer(i); if (cv) speak(i.authorName, ideaItems(i, cv), undefined, "article"); break; }
       case "ask-open": { const i = S.ideas[nav.idea], cv = i && shownVer(i); if (cv) { askId = i.id; askV = cv.version; renderAsk(); $("#asksheet").scrollTop = 0; } break; }
       case "ask-close": askId = ""; renderAsk(); break;
       case "ask-sugg": ask(v); break;
@@ -2407,11 +2371,420 @@ function clientApp() {
   ["gesturestart", "gesturechange", "gestureend"].forEach(ev => document.addEventListener(ev, e => e.preventDefault(), { passive: false }));
   document.addEventListener("change", e => {
     if (e.target.classList && e.target.classList.contains("modelsel")) send("aimodel", { p: e.target.dataset.p, v: e.target.value });
-    if (e.target.classList && e.target.classList.contains("cfgin")) {
+    if (e.target.classList && e.target.classList.contains("cfgin") && !e.target.classList.contains("ttsinstr")) {   // the speaking style is read-aloud's
       const dd = cfgItem(e.target.dataset.k);
       send("cfg", { k: dd.k, v: e.target.value });
     }
   });
+
+  // ───────── Read aloud (app-blueprints · read-aloud 1.2.4), without the reader: engine, player, highlighting, text view ─────────
+  // GrillIt's additions: speak()'s fifth argument (what follows a reading that reached its end) and what it reads, below.
+  // ── Read aloud: system voices through the Web Speech API ──
+  const SYN = window.speechSynthesis;
+  const SPK = `<svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9v6h4l5 4V5L8 9H4z"/><path d="M16.5 8.5a5 5 0 0 1 0 7M19 6a8.5 8.5 0 0 1 0 12"/></svg>`;
+  const GENDER = {};
+  ("Samantha Karen Moira Tessa Fiona Veena Victoria Allison Ava Susan Zoe Nicky Kate Serena Martha Catherine Isha Agnes Kathy Princess Vicki Joelle Flo Sandy Shelley Grandma " +
+   "Amélie Audrey Aurélie Marie Anna Petra Helena Alice Federica Paulina Mónica Monica Marisol Luciana Joana Milena Katya Yuna Kyoko Ting-Ting Tingting Sin-ji Mei-Jia Meijia " +
+   "Lekha Sara Nora Ellen Laura Zuzana Ioana Mariska Melina Yelda Damayanti Kanya Lesya Carmit Laila Amira Tünde Linh Montse Ewa Zosia Iveta Lana Satu Klara Alva Kristina Ellen Soumya Vani")
+    .split(" ").forEach(n => GENDER[n] = "f");
+  ("Daniel Alex Fred Aaron Arthur Rishi Oliver Tom Gordon Lee Evan Nathan Rocko Eddy Reed Ralph Grandpa Thomas Jacques Markus Yannick Luca Diego Jorge Juan Carlos Felipe Xander " +
+   "Maged Majed Tarik Otoya Hattori Li-mu Yu-shu Aman Neel Dariush Rodrigo Martin Henrik Magnus Oskar Viktor Tünde")
+    .split(" ").forEach(n => GENDER[n] = GENDER[n] || "m");
+  const NOVELTY = /^(Albert|Bad News|Bahh|Bells|Boing|Bubbles|Cellos|Good News|Jester|Organ|Pipe Organ|Superstar|Trinoids|Whisper|Wobble|Zarvox|Deranged|Hysterical)\b/i;
+  const baseName = v => v.name.replace(/\s*\((Enhanced|Premium|Compact)\)/i, "").replace(/\s*\(.*\)\s*$/, "").trim();
+  const quality = v => /premium/i.test(v.name + v.voiceURI) ? "Premium" : /enhanced/i.test(v.name + v.voiceURI) ? "Enhanced" : "";
+  const genderOf = v => GENDER[baseName(v)] || "";
+  let voices = [];
+  function loadVoices() { voices = SYN ? SYN.getVoices().filter(v => !NOVELTY.test(v.name)) : []; if (cfgOpen) renderCfg(); }   // settings blueprint: re-render Settings if open
+  if (SYN) { loadVoices(); SYN.addEventListener ? SYN.addEventListener("voiceschanged", loadVoices) : (SYN.onvoiceschanged = loadVoices); }
+  function currentVoice() {
+    if (!voices.length) return null;
+    const saved = voices.find(v => v.voiceURI === S.settings.voiceURI);
+    if (saved) return saved;
+    const en = voices.filter(v => /^en(-|_|$)/i.test(v.lang));   // posts are mostly English
+    const rank = v => (quality(v) === "Premium" ? 3 : quality(v) === "Enhanced" ? 2 : 0) + (v.default ? 1 : 0) + (/en-(US|GB)/i.test(v.lang) ? 0.5 : 0);
+    return (en.length ? en : voices).slice().sort((x, y) => rank(y) - rank(x))[0];
+  }
+  const langName = code => { try { return new Intl.DisplayNames([navigator.language || "en"], { type: "language" }).of(code) || code; } catch (e) { return code; } };
+  const clean = t => String(t || "").replace(/\s*\[\d+(?:\s*,\s*\d+)*\]/g, "").replace(/\*\*|__/g, "").replace(/https?:\/\/\S+/g, "").replace(/\s+/g, " ").trim();
+  // A reading is made of items (a post, a story section…), each made of paragraphs, each made of sentences.
+  // Sentences ("segments") are what the screen highlights; parts are what the voice speaks (sentences joined).
+  const sentences = t => (clean(t).match(/[^.!?…]+[.!?…]+["”’)]*\s*|[^.!?…]+$/g) || []).map(x => x.trim()).filter(Boolean);
+  function buildPlan(items, ai) {
+    const segs = [], parts = [];
+    let cur = null;
+    const push = (seg, k) => {
+      const room = ai ? (parts.length <= 1 ? 700 : 2000) : 160;   // AI: a short first piece so audio starts quickly
+      if (!cur || cur.k !== k || (ai ? cur.t.length + seg.say.length + 1 > room : cur.t.length + seg.say.length >= room)) {
+        cur = { t: "", k, segs: [] }; parts.push(cur);
+      }
+      seg.part = parts.length - 1; seg.l0 = cur.t ? cur.t.length + 1 : 0;
+      cur.t = cur.t ? cur.t + " " + seg.say : seg.say;
+      cur.segs.push(segs.length); segs.push(seg);
+    };
+    items.forEach((it, k) => (it.paras || [{ text: it.text }]).forEach((p, pi) => {
+      const sens = sentences(p.text);
+      sens.forEach((sen, si) => {
+        const pieces = [];
+        if (!ai) {   // WebKit can stop part-way through very long sentences: cut them at a comma or a space
+          while (sen.length > 220) { let cut = sen.lastIndexOf(", ", 220); if (cut < 80) cut = sen.lastIndexOf(" ", 220); if (cut < 40) cut = 220; pieces.push(sen.slice(0, cut + 1).trim()); sen = sen.slice(cut + 1).trim(); }
+        }
+        pieces.push(sen);
+        pieces.forEach((show, j) => {
+          const last = si === sens.length - 1 && j === pieces.length - 1;
+          const say = last && !/[.!?…:]["”’)]*$/.test(show) ? show + "." : show;   // a short pause after titles and bullets
+          push({ show, say, len: say.length, k, pi, key: p.key || "", head: !!p.head }, k);
+        });
+      });
+    }));
+    let acc = 0;
+    parts.forEach(pt => { pt.c0 = acc; acc += pt.t.length; });
+    segs.forEach(sg => { sg.a0 = parts[sg.part].c0 + sg.l0; sg.a1 = sg.a0 + sg.len; });
+    return { segs, parts, total: acc };
+  }
+  const MODES = { question: "Question", article: "Full idea", tldr: "TL;DR", test: "Voice test" };
+  const tts = { parts: [], segs: [], i: 0, label: "", items: [], token: 0, paused: false, on: false, timer: null, engine: "device", loading: false, kind: "", id: "", nowSeg: -1, then: null };   // then (GrillIt): what follows a reading that reached its end; dropped when it is stopped
+  // AI voice: OpenAI speech, played through one <audio> element that a tap unlocks first
+  const OAI_VOICES = [["alloy", "n"], ["ash", "m"], ["ballad", "m"], ["coral", "f"], ["echo", "m"], ["fable", "m"], ["nova", "f"], ["onyx", "m"], ["sage", "f"], ["shimmer", "f"], ["verse", "m"], ["marin", "f"], ["cedar", "m"]];
+  const LEGACY_TTS = new Set(["alloy", "ash", "coral", "echo", "fable", "onyx", "nova", "sage", "shimmer"]);
+  const aiTTS = () => S.settings.speechEngine === "ai" && S.settings.hasOpenAI;
+  const au = new Audio(); au.preload = "auto"; au.setAttribute("playsinline", "");
+  // ── Sound with the Ring/Silent switch on (app-blueprints · audio-playback 1.0.0) ──
+  // iOS mutes a page's sound while the switch is on, unless the page plays media. While the app is making sound
+  // the user asked for, it declares itself a media player (navigator.audioSession, iOS 17+); for speech and
+  // Web Audio a looping second of silence does the same on older iOS. Start inside a tap; stop with the sound.
+  const silentWav = secs => {   // silence as an 8 kHz WAV data URI
+    const n = Math.round(8000 * secs), buf = new Uint8Array(44 + n), dv = new DataView(buf.buffer);
+    const w = (o, t) => { for (let i = 0; i < t.length; i++) buf[o + i] = t.charCodeAt(i); };
+    w(0, "RIFF"); dv.setUint32(4, 36 + n, true); w(8, "WAVE"); w(12, "fmt "); dv.setUint32(16, 16, true); dv.setUint16(20, 1, true); dv.setUint16(22, 1, true);
+    dv.setUint32(24, 8000, true); dv.setUint32(28, 8000, true); dv.setUint16(32, 1, true); dv.setUint16(34, 8, true); w(36, "data"); dv.setUint32(40, n, true); buf.fill(128, 44);
+    let str = ""; buf.forEach(b => { str += String.fromCharCode(b); }); return "data:audio/wav;base64," + btoa(str);
+  };
+  const keepAwake = new Audio(); keepAwake.loop = true; keepAwake.setAttribute("playsinline", "");
+  let keepSrc = "", audioOffT = null;
+  // kind: "speech" (Web Speech), "webaudio" (an AudioContext), "media" (the sound is an <audio> element itself:
+  // iOS plays one media element at a time, so no silence loop next to it)
+  function audioOn(kind) {
+    clearTimeout(audioOffT);
+    try { if (navigator.audioSession) navigator.audioSession.type = "playback"; } catch (e) {}
+    if (kind === "media") return;
+    try { if (!keepSrc) keepAwake.src = keepSrc = silentWav(1); const p = keepAwake.play(); if (p && p.catch) p.catch(() => {}); } catch (e) {}
+  }
+  function audioOff() {   // other apps' music can play again
+    clearTimeout(audioOffT);
+    try { keepAwake.pause(); } catch (e) {}
+    try { if (navigator.audioSession) navigator.audioSession.type = "auto"; } catch (e) {}
+  }
+  function audioOffSoon(ms) { clearTimeout(audioOffT); audioOffT = setTimeout(audioOff, ms); }   // sounds that come and go (games, timers)
+  const SILENT = silentWav(0.1);   // to unlock audio inside the tap
+  function unlockAudio() { try { au.src = SILENT; const p = au.play(); if (p && p.catch) p.catch(() => {}); } catch (e) {} }
+  function aiFetch(part) {
+    if (part.audio) return Promise.resolve(part.audio);
+    if (!part.pending) part.pending = new Promise((res, rej) => send("ttsaudio", { text: part.t }, (ok, msg) => ok ? res(part.audio = msg) : rej(msg)));
+    return part.pending;
+  }
+  function aiPlayPart() {
+    const my = ++tts.token, part = tts.parts[tts.i];
+    if (!part) return readingDone();
+    tts.loading = !part.audio; renderPlayer();
+    aiFetch(part).then(b64 => {
+      if (my !== tts.token) return;
+      tts.loading = false;
+      au.onended = () => { if (my !== tts.token) return; part.audio = null; tts.i++; aiPlayPart(); };
+      au.ontimeupdate = () => {
+        if (my !== tts.token || !au.duration || !isFinite(au.duration)) return;
+        tts.pos = Math.round(part.t.length * au.currentTime / au.duration);
+        tts.cps = part.t.length / au.duration;   // this voice's speed, for the time-left estimate
+        renderProgress();
+      };
+      tts.pos = 0;
+      au.src = "data:audio/mpeg;base64," + b64;
+      if (!tts.paused) {
+        const pr = au.play();
+        if (pr && pr.catch) pr.catch(() => { if (my === tts.token) { tts.paused = true; renderPlayer(); toast("Tap play to start the AI voice"); } });
+      }
+      renderPlayer();
+      const nx = tts.parts[tts.i + 1]; if (nx) aiFetch(nx).catch(() => {});   // the next piece is ready before this one ends
+    }).catch(err => {
+      if (my !== tts.token) return;
+      const rest = tts.items.slice(part.k), label = tts.label;
+      toast(`AI voice failed: ${String(err || "").slice(0, 70)}. Using the iPhone voice.`);
+      if (SYN && voices.length) speak(label, rest, "device", tts.kind, tts.then); else stopSpeaking();
+    });
+  }
+  const playSoon = () => { clearTimeout(tts.timer); tts.timer = setTimeout(playPart, 60); };   // iOS needs a beat after cancel()
+  function readingDone() { const f = tts.then; stopSpeaking(); if (f) f(); }
+  function speak(label, items, engine, kind, then) {
+    const ai = engine ? engine === "ai" : aiTTS();
+    if (!ai && (!SYN || !voices.length)) {   // no Web Speech: hand the text to Scriptable's system voice
+      send("speak", { text: items.map(x => clean(x.text || (x.paras || []).map(p => p.text).join(". "))).join(" ") });
+      if (then) setTimeout(then, Math.min(40000, 900 + items.map(x => x.text || (x.paras || []).map(p => p.text).join(" ")).join(" ").split(/\s+/).length * 380));   // about as long as the words take
+      return toast("Reading aloud with the system voice");
+    }
+    stopSpeaking(true);
+    if (ai) unlockAudio();   // has to happen inside the tap, before any waiting
+    audioOn(ai ? "media" : "speech");   // plays with the Ring/Silent switch on, too (audio-playback)
+    tts.engine = ai ? "ai" : "device";
+    tts.items = items; tts.label = label; tts.i = 0; tts.paused = false; tts.on = true;
+    tts.then = then || null; tts.kind = kind || ""; tts.id = (items[0] && items[0].id) || ""; tts.nowSeg = -1;
+    const plan = buildPlan(items, ai);
+    tts.parts = plan.parts; tts.segs = plan.segs; tts.total = plan.total; tts.pos = 0;
+    if (!tts.parts.length) return stopSpeaking();
+    refreshReadingViews();   // wrap the text being read in highlightable sentences
+    playSoon();
+  }
+  function playPart() {
+    if (tts.engine === "ai") return aiPlayPart();
+    const my = ++tts.token, part = tts.parts[tts.i];
+    if (!part) return readingDone();
+    const u = new SpeechSynthesisUtterance(part.t), v = currentVoice();
+    if (v) { u.voice = v; u.lang = v.lang; }
+    u.rate = Number(S.settings.voiceRate) || 1; u.pitch = Number(S.settings.voicePitch) || 1;
+    const next = () => { if (my !== tts.token) return; tts.i++; playPart(); };
+    u.onend = next; u.onerror = e => { if (e.error !== "interrupted" && e.error !== "canceled") next(); };
+    u.onboundary = e => { if (my !== tts.token) return; tts.pos = e.charIndex || 0; renderProgress(); };
+    tts.pos = 0; SYN.speak(u); renderPlayer();
+  }
+  function stopSpeaking(quiet) {
+    tts.token++; tts.on = false; tts.then = null; tts.paused = false; tts.loading = false; clearTimeout(tts.timer);
+    au.onended = null; try { au.pause(); } catch (e) {}
+    if (SYN) SYN.cancel();
+    document.querySelectorAll(".rs-now,.rs-done").forEach(el => el.classList.remove("rs-now", "rs-done"));
+    tts.nowSeg = -1;
+    if (!quiet) { audioOff(); renderPlayer(); refreshInPlace(); if (raOpen) { raOpen = false; renderReadAlong(); } }
+  }
+  function togglePause() {
+    if (!tts.on) return;
+    if (tts.engine === "ai") {
+      if (tts.paused) { tts.paused = false; if (!tts.loading) { const pr = au.play(); if (pr && pr.catch) pr.catch(() => {}); } }
+      else { tts.paused = true; au.pause(); }
+    } else if (tts.paused) { audioOn("speech"); SYN.resume(); tts.paused = false; } else { SYN.pause(); try { keepAwake.pause(); } catch (e) {} tts.paused = true; }
+    renderPlayer();
+  }
+  function skipItem() {
+    if (!tts.on) return;
+    const k = (tts.parts[tts.i] || {}).k, j = tts.parts.findIndex((p, n) => n > tts.i && p.k !== k);
+    if (j < 0) return readingDone();   // Next on a question: go straight to the answer
+    tts.token++; if (tts.engine === "ai") { au.onended = null; au.pause(); } else SYN.cancel();
+    tts.i = j; tts.paused = false; playSoon();
+  }
+  function renderProgress() {
+    if (!tts.on || !tts.total) return;
+    const part = tts.parts[tts.i] || { c0: tts.total };
+    const done = Math.min(tts.total, part.c0 + (tts.pos || 0)), pct = done / tts.total;
+    $("#plBar").style.width = (pct * 100).toFixed(1) + "%";
+    const cps = (tts.engine === "ai" ? tts.cps || 14 : 15 * (Number(S.settings.voiceRate) || 1));   // characters per second
+    const left = Math.round((tts.total - done) / cps / 60);
+    $("#plTime").textContent = `${Math.round(pct * 100)}% — ${left < 1 ? "less than a minute" : "about " + left + " min"} left`;
+    $("#plProg").setAttribute("aria-valuenow", String(Math.round(pct * 100)));
+    paintSegs(segAt(done));
+  }
+  function segAt(c) {   // the sentence containing character c (searching near the last one)
+    const sg = tts.segs; if (!sg.length) return -1;
+    let i = Math.max(0, Math.min(sg.length - 1, tts.nowSeg));
+    while (i > 0 && c < sg[i].a0) i--;
+    while (i < sg.length - 1 && c >= sg[i].a1) i++;
+    return i;
+  }
+  const segCls = i => !tts.on || tts.nowSeg < 0 ? "" : i < tts.nowSeg ? "rs-done" : i === tts.nowSeg ? "rs-now" : "";
+  function paintSegs(now) {   // read sentences dim, the current one is highlighted
+    const prev = tts.nowSeg;
+    if (now === prev || now < 0) return;
+    const lo = Math.max(0, Math.min(prev, now)), hi = Math.max(prev, now);
+    tts.nowSeg = now;
+    for (let i = lo; i <= hi; i++) document.querySelectorAll(`.rs[data-s="${i}"]`).forEach(el => { el.classList.toggle("rs-done", i < now); el.classList.toggle("rs-now", i === now); });
+    if (raOpen && Date.now() > raHold) { const el = document.querySelector(`#readsheet .rs[data-s="${now}"]`); if (el && el.scrollIntoView) el.scrollIntoView({ block: "center", behavior: "smooth" }); }
+  }
+  function seekTo(f) { if (tts.on && tts.total) seekChar(f * tts.total); }   // tap on the bar
+  function seekChar(c) {   // jump to that sentence (or that second, within the piece playing)
+    if (!tts.on || !tts.total) return;
+    const target = Math.max(0, Math.min(tts.total - 1, c));
+    const j = tts.parts.findIndex(p => target >= p.c0 && target < p.c0 + p.t.length);
+    if (j < 0) return;
+    const p = tts.parts[j];
+    if (tts.engine === "ai" && j === tts.i && au.duration && isFinite(au.duration)) {
+      au.currentTime = au.duration * (target - p.c0) / p.t.length; tts.pos = target - p.c0; renderProgress(); return;
+    }
+    tts.token++;
+    if (tts.engine === "ai") { au.onended = null; au.pause(); } else SYN.cancel();
+    tts.i = j; tts.pos = 0; tts.paused = false; playSoon(); renderProgress();
+  }
+  function renderPlayer() {
+    const pl = $("#player"), on = tts.on;
+    pl.hidden = !on; document.body.classList.toggle("playing", on);
+    document.querySelectorAll(".speaking").forEach(el => el.classList.remove("speaking"));
+    if (!on) return;
+    const part = tts.parts[tts.i] || {}, it = tts.items[part.k] || {};
+    $("#plTitle").textContent = it.title || tts.label;
+    const mode = MODES[tts.kind] || "";
+    $("#plMode").textContent = mode; $("#plMode").hidden = !mode;
+    $("#plMode").className = "pl-mode m-" + (tts.kind || "x");
+    $("#plSub").textContent = (tts.engine === "ai" ? "✦ AI voice — " : "") + tts.label + (tts.items.length > 1 ? ` — ${part.k + 1} of ${tts.items.length}` : "")
+      + (tts.loading ? " — preparing…" : tts.paused ? " — paused" : "");
+    pl.classList.toggle("paused", tts.paused);
+    $("#plPause").innerHTML = tts.paused ? PLAY_ICO : PAUSE_ICO;
+    $("#plPause").setAttribute("aria-label", tts.paused ? "Resume" : "Pause");
+    if (it.id) { const c = document.getElementById("c-" + it.id); if (c) c.classList.add("speaking"); }
+    renderProgress();
+  }
+  const PLAY_ICO = `<svg viewBox="0 0 24 24"><path d="M8 5v14l11-7z"/></svg>`, PAUSE_ICO = `<svg viewBox="0 0 24 24"><path d="M7 5h4v14H7zM13 5h4v14h-4z"/></svg>`;
+  // Sentences of the text being read, as tappable spans (tap one to jump there).
+  function segSpans(filter) {
+    const out = [];
+    tts.segs.forEach((sg, i) => { if (filter(sg)) out.push(`<span class="rs ${segCls(i)}" data-act="rsseek" data-s="${i}">${esc(sg.show)}</span>`); });
+    return out.join(" ");
+  }
+  function refreshReadingViews() {
+    refreshInPlace();   // app hook: re-render any view that shows the text being read in place (BlogPulse: the TL;DR and the reader)
+    if (raOpen) renderReadAlong();
+  }
+  // Read-along: the whole text being read, following the voice; read sentences dim.
+  let raOpen = false, raHold = 0;
+  document.addEventListener("touchstart", e => {
+    if (!e.target.closest) return;
+    if (raOpen && e.target.closest("#readsheet")) raHold = Date.now() + 6000;
+  }, { passive: true });
+  function renderReadAlong() {
+    const el = $("#readsheet");
+    el.classList.toggle("open", raOpen); lockBody();
+    if (!raOpen) return;
+    const first = tts.items[0] || {}, mode = MODES[tts.kind] || "Reading";
+    let body = "";
+    if (!tts.on) body = `<p class="muted pad">Nothing is being read right now.</p>`;
+    else tts.items.forEach((it, k) => {
+      const paras = {};
+      tts.segs.forEach((sg, i) => { if (sg.k === k) (paras[sg.pi] = paras[sg.pi] || { head: sg.head, ids: [] }).ids.push(i); });
+      if (tts.items.length > 1 && k > 0) body += `<hr class="ra-sep">`;
+      Object.keys(paras).sort((x, y) => x - y).forEach(pi => {
+        const pr = paras[pi], html = pr.ids.map(i => `<span class="rs ${segCls(i)}" data-act="rsseek" data-s="${i}">${esc(tts.segs[i].show)}</span>`).join(" ");
+        body += pr.head ? `<h2 class="ra-h">${html}</h2>` : `<p class="ra-p">${html}</p>`;
+      });
+    });
+    el.innerHTML = `<div class="sh-head"><div class="ra-top"><span class="pl-mode m-${tts.kind || "x"}">${esc(mode)}</span><small>${esc(tts.label)}</small></div><button class="link" data-act="raclose">Done</button></div>
+      <div class="ra-body">${body}<p class="note ra-hint">Tap a sentence to jump there. Read sentences are dimmed.</p></div>`;
+    const now = el.querySelector(".rs-now"); if (now && now.scrollIntoView) now.scrollIntoView({ block: "center" });
+  }
+
+  function readAloudAct(act, t, e) {
+    const v = t.dataset.v;
+    switch (act) {
+      case "plpause": togglePause(); return true;
+      case "plnext": skipItem(); return true;
+      case "plstop": stopSpeaking(); return true;
+      case "plread": raOpen = !raOpen; raHold = 0; renderReadAlong(); return true;
+      case "raclose": raOpen = false; renderReadAlong(); return true;
+      case "rsseek": { const sg = tts.segs[+t.dataset.s]; if (tts.on && sg) { raHold = 0; seekChar(sg.a0); } return true; }
+      case "plseek": { const r = t.getBoundingClientRect(); const q = rot();   // portrait lock: with the phone sideways the bar runs up or down the screen
+        seekTo(q === "90" ? (r.bottom - e.clientY) / Math.max(1, r.height) : q === "-90" ? (e.clientY - r.top) / Math.max(1, r.height) : (e.clientX - r.left) / Math.max(1, r.width)); return true; }
+      case "voiceset": {
+        const k = t.dataset.k, val = k === "voiceGender" || k === "speechEngine" ? v : +v;
+        if (k === "speechEngine" && tts.on) stopSpeaking();
+        S.settings[k] = val; send("set", { k, v: val }); renderCfg(); return true;
+      }
+      case "voicetest": speak("Voice test", [{ title: "Voice test", text: "Hello! This is the voice that will read to you." }], undefined, "test"); return true;
+    }
+    return false;
+  }
+
+  // Settings › Listening menus report through "change"
+  document.addEventListener("change", e => {
+    if (e.target.classList && e.target.classList.contains("ttsvoicesel")) { S.settings.ttsVoice = e.target.value; send("set", { k: "ttsVoice", v: e.target.value }); return; }
+    if (e.target.classList && e.target.classList.contains("ttsmodelsel")) { S.settings.ttsModel = e.target.value; send("set", { k: "ttsModel", v: e.target.value }); renderCfg(); return; }
+    if (e.target.classList && e.target.classList.contains("ttsinstr")) { S.settings.ttsInstructions = e.target.value.trim(); send("set", { k: "ttsInstructions", v: S.settings.ttsInstructions }); return; }
+    if (e.target.classList && e.target.classList.contains("voicesel")) {
+      S.settings.voiceURI = e.target.value; send("set", { k: "voiceURI", v: e.target.value });
+      if (tts.on && tts.engine === "device") { tts.token++; SYN.cancel(); playSoon(); }   // switch voice mid-sentence
+    }
+  });
+
+  // Settings › Listening
+  const vseg = (k, opts) => `<div class="seg wide">${opts.map(([v, l]) => `<button class="${String(S.settings[k]) === String(v) ? "on" : ""}" data-act="voiceset" data-k="${k}" data-v="${v}">${l}</button>`).join("")}</div>`;
+  function listenHTML() {
+    const eng = S.settings.speechEngine === "ai" ? "ai" : "device";
+    return `<div class="lk-row"><span class="lk-l">Voice engine</span>${vseg("speechEngine", [["device", "iPhone voice"], ["ai", "✦ AI voice"]])}</div>` + (eng === "ai" ? aiListenHTML() : deviceListenHTML());
+  }
+  function aiListenHTML() {
+    if (!S.settings.hasOpenAI) return `<p class="note">AI voices come from OpenAI, so they need an OpenAI key, even when Claude grills you (Claude's API doesn't offer speech).</p>
+      <div class="aic-btns"><button class="sm primary" data-act="aiopen">Add an OpenAI key</button></div>`;
+    const model = S.settings.ttsModel || "gpt-4o-mini-tts", legacy = /^tts-1/.test(model), g = S.settings.voiceGender || "all";
+    const vs = OAI_VOICES.filter(([v, gg]) => (!legacy || LEGACY_TTS.has(v)) && (g === "all" || gg === g || v === S.settings.ttsVoice));
+    const loaded = ((S.ttsModels || {}).list || []).map(m => m.id);
+    const mlist = [model].concat(loaded.length ? loaded : ["gpt-4o-mini-tts", "tts-1-hd", "tts-1"]).filter((x, i, a) => a.indexOf(x) === i);
+    const gl = { f: " (female)", m: " (male)", n: " (neutral)" };
+    return `<div class="lk-row"><span class="lk-l">Voice</span>${vseg("voiceGender", [["all", "All"], ["f", "Female"], ["m", "Male"]])}
+        <select class="ttsvoicesel voicesel" aria-label="AI voice">${vs.map(([v, gg]) => `<option value="${v}" ${v === S.settings.ttsVoice ? "selected" : ""}>${v[0].toUpperCase() + v.slice(1)}${gl[gg]}</option>`).join("")}</select></div>
+      <div class="lk-row"><span class="lk-l">Speech model</span><select class="ttsmodelsel voicesel" aria-label="Speech model">${mlist.map(m => `<option value="${esc(m)}" ${m === model ? "selected" : ""}>${esc(m)}</option>`).join("")}</select></div>
+      ${legacy ? "" : `<div class="lk-row"><span class="lk-l">How it should sound</span><textarea class="ttsinstr cfgin wide" rows="2" placeholder="e.g. Calm, clear newsreader. Neutral accent.">${esc(S.settings.ttsInstructions || "")}</textarea></div>`}
+      <div class="lk-row"><span class="lk-l">Speed</span>${vseg("voiceRate", [[0.85, "Slow"], [1, "Normal"], [1.15, "Fast"], [1.3, "Faster"]])}</div>
+      <div class="aic-btns"><button class="sm" data-act="voicetest">${SPK}Test the voice</button></div>
+      <p class="note">✦ Spoken by OpenAI with your key, one piece at a time; the first piece takes a few seconds. OpenAI bills each use; GrillIt counts the characters under AI settings › Token usage as “Read aloud”. Voice labels describe how each voice usually sounds.${loaded.length ? "" : " Load your OpenAI models in AI settings to see every speech model your key can use."}</p>`;
+  }
+  function deviceListenHTML() {
+    if (!SYN || !voices.length) return `<p class="note">This device reads aloud with the system voice. Choose it in iOS Settings › Accessibility › Spoken Content.</p>`;
+    const g = S.settings.voiceGender || "all", cur = currentVoice();
+    const shown = voices.filter(v => g === "all" || genderOf(v) === g || v === cur);
+    const langs = {};
+    shown.forEach(v => (langs[v.lang] = langs[v.lang] || []).push(v));
+    const mine = (navigator.languages || [navigator.language || "en"]).map(l => l.toLowerCase().split("-")[0]);
+    const rankLang = l => { const b = l.toLowerCase().split(/[-_]/)[0]; const i = mine.indexOf(b); return i >= 0 ? i : b === "en" ? 50 : 100; };
+    const order = Object.keys(langs).sort((x, y) => rankLang(x) - rankLang(y) || langName(x).localeCompare(langName(y)));
+    const label = v => `${baseName(v)}${quality(v) ? " — " + quality(v) : ""}${genderOf(v) ? (genderOf(v) === "f" ? " (female)" : " (male)") : ""}`;
+    const seg = (k, opts) => `<div class="seg wide">${opts.map(([v, l]) => `<button class="${String(S.settings[k]) === String(v) ? "on" : ""}" data-act="voiceset" data-k="${k}" data-v="${v}">${l}</button>`).join("")}</div>`;
+    return `<div class="lk-row"><span class="lk-l">Voice</span>${seg("voiceGender", [["all", "All"], ["f", "Female"], ["m", "Male"]])}
+      <select class="voicesel" aria-label="Voice">${order.map(l => `<optgroup label="${esc(langName(l))} (${esc(l)})">${langs[l].map(v => `<option value="${esc(v.voiceURI)}" ${cur && v.voiceURI === cur.voiceURI ? "selected" : ""}>${esc(label(v))}</option>`).join("")}</optgroup>`).join("")}</select></div>
+      <div class="lk-row"><span class="lk-l">Speed</span>${seg("voiceRate", [[0.85, "Slow"], [1, "Normal"], [1.15, "Fast"], [1.3, "Faster"]])}</div>
+      <div class="lk-row"><span class="lk-l">Pitch</span>${seg("voicePitch", [[0.85, "Lower"], [1, "Normal"], [1.15, "Higher"]])}</div>
+      <div class="aic-btns"><button class="sm" data-act="voicetest">${SPK}Test the voice</button><span class="note">${voices.length} voices on this ${/iPad/.test(navigator.userAgent) ? "iPad" : "iPhone"}</span></div>
+      <p class="note">More natural voices: iOS Settings › Accessibility › Spoken Content › Voices. Download an Enhanced or Premium voice and it appears here.</p>`;
+  }
+
+  // ── what GrillIt reads (Step 2): a grill's question, an idea's TL;DR, the full idea ──
+  const toast = m => window.toast(m);
+  const reading = (kind, id) => tts.on && tts.kind === kind && tts.id === id;
+  const part = (kind, id, key, plain) => reading(kind, id) ? segSpans(sg => sg.key === key) || plain : plain;   // text shown in place, sentence by sentence while it is read
+  function refreshInPlace() { if (tts.kind === "question" ? nav.screen === "grill" : (tts.kind === "tldr" || tts.kind === "article") && nav.screen === "idea") render(); }
+  function questionItems(d, listen, note) {
+    const c = d.current, n = d.items.length + 1;
+    return [{ id: d.id, title: c.q, paras: [note ? { text: note } : null, { key: "n", text: `Question ${n}${c.raisedBy ? `, raised by ${c.raisedBy}` : ""}` }, { key: "q", text: c.q }, c.why ? { key: "why", text: c.why } : null,
+      c.rec ? { key: "by", text: `${d.provider || PN[S.ai.provider]} recommends` } : null, c.rec ? { key: "rec", text: c.rec } : null,
+      listen ? { key: "how", text: "Accept, leave it open, or give your own answer." } : null].filter(Boolean) }];
+  }
+  function tldrItems(i, v) {
+    const t = v.tldr, open = ((v.card || {}).items || []).find(x => x.src === "open");
+    return [{ id: i.id + ":" + v.version, title: v.title, paras: [{ key: "title", head: true, text: v.title }, { key: "gist", text: t.gist }]
+      .concat((t.flow || []).length > 1 ? [{ key: "fl", text: "How it works" }] : [], (t.flow || []).length > 1 ? t.flow.map((x, k) => ({ key: "f" + k, text: x.text })) : [],
+        (t.points || []).map((x, k) => ({ key: "p" + k, text: (x.label ? x.label + ": " : "") + x.text })), open ? [{ key: "ol", text: "Still open" }, { key: "open", text: open.q }] : []) }];
+  }
+  // the idea's text in blocks: a paragraph, or a list
+  const ideaBlocks = t => String(t || "").split(/\n{2,}/).filter(b => b.trim()).map(b => { const l = b.split("\n").filter(x => x.trim()); return l.every(x => /^\s*[-•]\s+/.test(x)) ? { li: l.map(x => x.replace(/^\s*[-•]\s+/, "")) } : { p: l.join(" ") }; });
+  const ideaItems = (i, v) => [{ id: i.id + ":" + v.version, title: v.title, paras: [{ key: "title", head: true, text: v.title }, { key: "from", text: "By " + i.authorName }]
+    .concat(...ideaBlocks(v.body).map((b, k) => b.li ? b.li.map((x, j) => ({ key: `b${k}-${j}`, text: x })) : [{ key: "b" + k, text: b.p }])) }];
+  const ideaReading = (id, v) => ideaBlocks(v.body).map((b, k) => b.li ? `<ul>${b.li.map((x, j) => `<li>${part("article", id, `b${k}-${j}`, esc(x))}</li>`).join("")}</ul>` : `<p>${part("article", id, "b" + k, esc(b.p))}</p>`).join("");
+
+  // ── voice mode (GrillIt): read-aloud reads the question; when it reaches the end, dictation takes the answer ──
+  let spokenKey = "", readKey = "", listening = false, listenKey = "";   // listening counts only for the question it began on
+  const voiceKey = d => d.state === "asking" && d.current ? `${d.id}:${d.items.length}:${d.current.q}` : `${d.id}:${d.state}`;
+  const grillDraft = () => nav.screen === "grill" ? S.drafts.find(x => x.id === nav.draft) : null;
+  function startListening(key) {   // Scriptable's Dictation; it needs the audio session, so nothing may be playing
+    const d = grillDraft();
+    if (!d || d.state !== "asking" || voiceKey(d) !== key) return;
+    if (tts.on) stopSpeaking(); else audioOff();
+    listening = true; listenKey = key; render(); send("voice-listen", { id: d.id });
+  }
+  function speakQuestion(d, listen, note) {
+    const k = readKey = spokenKey = voiceKey(d); listening = false;
+    speak(d.title, questionItems(d, listen, note), undefined, "question", listen ? () => startListening(k) : null);
+  }
+  function voiceAfterRender() {   // after each render: a new question is read once; one that is gone is no longer read
+    const d = grillDraft();
+    if (tts.on && tts.kind === "question" && (!d || voiceKey(d) !== readKey)) stopSpeaking();
+    if (!d) { spokenKey = ""; listening = false; return; }
+    if (!S.settings.voiceMode || voiceKey(d) === spokenKey) return;
+    if (d.state === "asking" && d.current) speakQuestion(d, S.settings.voiceListen);
+    else if (d.state === "review") { spokenKey = voiceKey(d); speak(d.title, [{ title: "Ready to check", text: d.replyTo ? `Your answer to ${d.replyTo.author} is written. Check it, then post it.` : "Your write-up is ready. Check it, then post it." }]); }
+  }
+  window.__voiceAgain = (id, note) => { const d = grillDraft(); if (d && d.id === id && d.state === "asking") speakQuestion(d, true, note); };
+  window.__voiceHeard = msg => { listening = false; render(); if (msg) toast(msg); };
 
   applyLook(); render(); renderBp();
   if (nav.screen === "feed") send("channel", { ch: nav.ch });
@@ -2814,7 +3187,7 @@ html[data-font=serif] .i-body{font-family:var(--serif)}
 .tldr .ai-note{margin:12px 0 0}.tldr .note{margin:8px 0 0}
 .ask-open{display:flex;align-items:center;justify-content:space-between;width:100%;margin-top:14px;padding:13px 16px;border-radius:14px;background:var(--ink);color:var(--paper);font-size:calc(15.5px * var(--ts));font-weight:600;text-align:left}
 .ask-open i{font-style:normal;font-size:calc(20px * var(--ts));line-height:1;opacity:.7}
-.full-h{margin-top:4px}
+.full-h{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-top:4px}
 /* Ask AI: the question and answer bubbles are read-aloud's reader chat */
 #asksheet{z-index:12}
 .ask-body{display:flex;flex-direction:column;gap:12px;min-height:calc(100% - 70px)}
@@ -2829,10 +3202,65 @@ html[data-font=serif] .i-body{font-family:var(--serif)}
 .rd-sugg{display:flex;flex-wrap:wrap;gap:8px}
 .rd-sugg .chip{padding:9px 14px;border-radius:18px;border:1.5px solid var(--rule);background:var(--sheet);color:var(--ink-2);font-size:calc(14px * var(--ts));font-weight:600;text-align:left}
 .ask-c{position:sticky;bottom:calc(env(safe-area-inset-bottom) + 12px);margin:0}
+/* Read aloud (app-blueprints · read-aloud 1.2.4): player, mode labels, highlighting, text view. GrillIt adds the QUESTION label. */
+.ico{width:17px;height:17px;margin-right:5px;flex:none;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round;vertical-align:-3px}
+.gh-listen{display:inline-flex;align-items:center;color:var(--signal);font-weight:600;font-size:calc(13.5px * var(--ts))}
+.listen{display:inline-flex;align-items:center;margin:0 0 18px;padding:9px 14px;border-radius:20px;background:var(--signal-wash);color:var(--signal);border:1.5px solid var(--signal);font-weight:700;font-size:calc(14.5px * var(--ts))}
+.tl-listen{display:flex;flex-wrap:wrap;gap:8px;margin:14px 0 4px}
+.card.speaking{box-shadow:inset 4px 0 0 var(--amber)}
+.voicesel{display:block;width:100%;margin-top:8px;font:16px var(--sans);color:var(--ink);background:var(--paper);border:1px solid var(--rule);border-radius:9px;padding:9px 10px}
+#player{position:fixed;left:10px;right:10px;bottom:calc(env(safe-area-inset-bottom) + 10px);z-index:30;display:flex;align-items:center;gap:8px;padding:10px 10px 10px 14px;border-radius:16px;background:var(--ink);color:var(--paper);box-shadow:0 8px 28px rgba(0,0,0,.28)}
+#player[hidden]{display:none}
+#player{flex-wrap:wrap}
+.pl-foot{flex-basis:100%;display:flex;align-items:center;gap:10px;margin-top:2px}
+.pl-prog{flex:1;height:18px;display:flex;align-items:center;cursor:pointer;position:relative}
+.pl-prog::before{content:"";position:absolute;left:0;right:0;height:4px;border-radius:2px;background:rgba(127,127,127,.35)}
+.pl-prog i{position:relative;display:block;height:4px;width:0;border-radius:2px;background:var(--signal);transition:width .25s linear}
+#plTime{font-size:11.5px;opacity:.8;white-space:nowrap;font-variant-numeric:tabular-nums}
+body.playing #view{padding-bottom:calc(env(safe-area-inset-bottom) + 130px)}
+body.playing .sh-body{padding-bottom:calc(env(safe-area-inset-bottom) + 140px)}
+body.playing .ask-c{bottom:calc(env(safe-area-inset-bottom) + 112px)}
+body.playing #toast{bottom:calc(env(safe-area-inset-bottom) + 112px)}
+.rs{border-radius:4px;transition:background .2s,color .2s,opacity .2s;cursor:pointer;-webkit-box-decoration-break:clone;box-decoration-break:clone}
+.rs-done{opacity:.45}
+.rs-now{background:var(--signal-wash);color:var(--ink);box-shadow:0 0 0 2px var(--signal-wash),inset 0 -2px 0 var(--signal)}
+#readsheet{z-index:25}
+.ra-top{display:flex;flex-direction:column;gap:4px;min-width:0}
+.ra-top small{color:var(--muted);font-size:calc(13px * var(--ts));overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.ra-body{max-width:680px;margin:0 auto;padding:16px 20px 150px}
+.ra-h{font:700 calc(22px * var(--ts))/1.3 var(--display);margin:6px 0 10px}
+.ra-p{font-size:calc(18px * var(--ts));line-height:1.7;margin:0 0 16px;color:var(--ink)}
+html[data-font=serif] .ra-p{font-family:var(--serif)}
+.ra-sep{border:0;border-top:1px solid var(--rule);margin:22px 0}
+.ra-hint{text-align:center;margin-top:24px}
+.pl-mode{display:inline-block;align-self:flex-start;font-size:10.5px;font-weight:800;letter-spacing:.04em;text-transform:uppercase;padding:2px 7px;border-radius:5px;margin-bottom:2px;background:rgba(127,127,127,.28)}
+.pl-mode.m-article{background:#2DD4BF;color:#0E1116}
+.pl-mode.m-tldr{background:#A78BFA;color:#0E1116}
+.pl-mode.m-question{background:#FB923C;color:#0E1116}
+.sh-head .pl-mode{font-size:11.5px}
+.lsbtn{display:inline-flex;align-items:center;flex:none;min-height:32px;padding:4px 10px 4px 8px;border-radius:16px;background:var(--sheet);color:var(--ink-2);border:1.5px solid var(--rule);font-weight:700;font-size:calc(13px * var(--ts));white-space:nowrap}
+.lsbtn .ico{width:15px;height:15px;margin-right:4px}
+.lsbtn.mini{min-height:28px;padding:2px 7px}
+.lsbtn.mini .ico{margin-right:0}
+.lsbtn:active{transform:scale(.95)}
+.pl-info{flex:1;min-width:0}
+.pl-info .pl-mode[hidden]{display:none}
+.pl-info b,.pl-info small{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.pl-info b{font-size:14.5px}
+.pl-info small{font-size:12px;opacity:.75}
+.pl-btn{width:40px;height:40px;border-radius:20px;display:grid;place-items:center;flex:none;background:rgba(127,127,127,.22)}
+.pl-btn svg{width:20px;height:20px;fill:currentColor}
+.eq{display:flex;align-items:flex-end;gap:2px;height:16px;flex:none}
+.eq i{width:3px;height:100%;background:currentColor;border-radius:2px;animation:eq 1s ease-in-out infinite}
+.eq i:nth-child(2){animation-delay:-.35s}.eq i:nth-child(3){animation-delay:-.7s}
+#player.paused .eq i{animation:none;height:40%}
+@keyframes eq{0%,100%{height:30%}50%{height:100%}}
+/* Reduce Motion: no bouncing bars, no sliding bar, no fading highlight */
+@media (prefers-reduced-motion: reduce){.rs{transition:none}.pl-prog i{transition:none}.eq i{animation:none;height:60%}}
 /* Voice (1.6.0): the switch on the grill, read aloud and the microphone under each question, and the Siri steps */
 .vtog{margin:8px 0 4px}
 .vrow2{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px;padding-top:12px;border-top:1px dashed var(--rule)}
-.vrow2 .vb{flex:1;min-width:0}
+.vrow2 .vb{flex:1 1 auto;display:inline-flex;align-items:center;justify-content:center;white-space:nowrap;padding-left:8px;padding-right:8px}
 .listening{display:flex;align-items:center;gap:10px;font-size:calc(14px * var(--ts));font-weight:600;color:var(--signal)}
 .listening i{width:12px;height:12px;border-radius:6px;background:#EF4444;animation:listenPulse 1.1s ease-in-out infinite}
 @keyframes listenPulse{0%,100%{transform:scale(.8);opacity:.6}50%{transform:scale(1.15);opacity:1}}
@@ -2987,6 +3415,17 @@ window.__bridge = function (m) { var url = "grillit://a?d=" + encodeURIComponent
 <div id="ctxsheet" class="sheet" aria-label="Edit what this channel is for"></div>
 <div id="asksheet" class="sheet" aria-label="Ask AI about this idea"></div>
 <div id="logsheet" class="sheet" aria-label="What's happening"></div>
+<!-- Read aloud (app-blueprints · read-aloud 1.2.4) -->
+<div id="readsheet" class="sheet" aria-label="Text being read"></div>
+<div id="player" hidden role="region" aria-label="Reading aloud">
+  <span class="eq" aria-hidden="true"><i></i><i></i><i></i></span>
+  <div class="pl-info"><span id="plMode" class="pl-mode" hidden></span><b id="plTitle"></b><small id="plSub"></small></div>
+  <button class="pl-btn" data-act="plread" aria-label="Show the text being read"><svg viewBox="0 0 24 24"><path d="M5 5h14M5 9.5h14M5 14h10M5 18.5h7" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" fill="none"/></svg></button>
+  <button id="plPause" class="pl-btn" data-act="plpause" aria-label="Pause"></button>
+  <button class="pl-btn" data-act="plnext" aria-label="Next"><svg viewBox="0 0 24 24"><path d="M6 5l9 7-9 7zM16 5h3v14h-3z"/></svg></button>
+  <button class="pl-btn" data-act="plstop" aria-label="Stop"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" fill="none"/></svg></button>
+  <div class="pl-foot"><div id="plProg" class="pl-prog" data-act="plseek" role="progressbar" aria-label="Reading progress" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"><i id="plBar"></i></div><span id="plTime"></span></div>
+</div>
 <div id="aisheet" class="sheet" aria-label="AI settings"></div>
 <div id="cfgsheet" class="sheet" aria-label="Settings"></div>
 <div id="bpabout" aria-hidden="true"></div>

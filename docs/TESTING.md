@@ -21,6 +21,7 @@ node worker/test/run.mjs                         # the Worker alone: 67 checks (
 | 10 Siri | The shortcut's turns as Shortcuts runs: no key ends it; "voice" reads the waiting question without a window; "yes" accepts; "repeat that"; the last answer ends with the write-up ready; asked again, it says so |
 | 11 TL;DR and Ask AI | Posting writes the TL;DR for the team; an invented number is dropped; AI text is escaped; questions carry the idea, card, comments and channel as quoted data; follow-up, failure and Try again; a teammate without a key reads it |
 | 12 TL;DR, older server | Switch off: no request on posting; written by hand it stays on this iPhone, says so, and survives a refresh |
+| 13 read aloud | The AI voice by default with an OpenAI key; dictation opens only after the question was read; TL;DR and full idea marked in place; player, text view, pause, stop; a failed AI voice carries on with the iPhone's; Settings › Listening; characters counted |
 | 02 older server | The 1.1 app with a 1.0 server (no `/brief`): grilling works, without the channel's ideas, and says so |
 
 Screenshots and the intro video come from `docs/site/` (repo-site): `scenario.js` and `seed.js` for the cards, `video.js` for the video, recorded with repo-site's `record-video.js` and `video-card.js`.

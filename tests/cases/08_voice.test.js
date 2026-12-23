@@ -15,19 +15,19 @@ const AI = (n) => ai({ answers: [
   [/You grill one idea/, (sys, user) => QS.slice(0, n)[asked(user)] || { done: true, summary: 'Enough.' }],
 ] });
 
-// The page's iPhone voice, stood in for: each utterance is recorded and ends at once
-function voices(app) {
-  const w = app.win(), said = [];
+// The page's iPhone voice, stood in for before the page starts: each utterance is recorded and ends at once
+const said = [];
+const page = (w) => {
   w.SpeechSynthesisUtterance = function (t) { this.text = t; };
-  w.speechSynthesis = { speak(u) { said.push(u.text); setTimeout(() => u.onend && u.onend(), 5); }, cancel() {} };
-  return said;
-}
+  w.speechSynthesis = { getVoices: () => [{ name: 'Samantha (Enhanced)', voiceURI: 'sam', lang: 'en-US', default: true }, { name: 'Daniel', voiceURI: 'dan', lang: 'en-GB' }],
+    speak(u) { said.push(u.text); setTimeout(() => u.onend && u.onend(), 5); }, cancel() {}, pause() {}, resume() {}, addEventListener() {} };
+};
 
 async function startGrill(t, n) {
   const state = {};
   const s = await server({ state });
   const code = JSON.parse((await s.admin('/admin/creator-codes', { note: 'test' })).text).code;
-  const a = await t.open({ state, routes: AI(n), kc: { GRILLIT_ANTHROPIC_KEY: 'sk-ant-test' }, args: { queryParameters: { create: code } } });
+  const a = await t.open({ state, routes: AI(n), kc: { GRILLIT_ANTHROPIC_KEY: 'sk-ant-test' }, page, args: { queryParameters: { create: code } } });
   a.answer(['Platform ideas']);
   await a.booted();
   await a.until(() => a.$('[data-act="new"]'), 8000, 'the channel');
@@ -42,15 +42,14 @@ const items = (a) => Object.values(a.json(a.path('drafts.json')) || {})[0].items
 
 scenario('voice mode: read aloud, answered by voice, the write-up said', async (t) => {
   const a = await startGrill(t, 2);
-  const said = voices(a);
-  t.check(!!a.$('[data-act="voice-toggle"]') && !!a.$('[data-act="voice-read"]') && !!a.$('[data-act="voice-mic"]'), 'the grill has 🎙 Voice, 🔊 Read aloud and 🎤 Answer by voice');
+  t.check(!!a.$('[data-act="voice-toggle"]') && !!a.$('[data-act="voice-read"]') && !!a.$('[data-act="voice-mic"]'), 'the grill has 🎙 Voice, Listen to question and 🎤 Answer by voice');
   a.say('Accept.', 'Each member brings their own key, and their team pays for it.');
 
   t.step('A. 🎙 Voice on: question 1 is read, then the answer is heard');
   a.tap('[data-act="voice-toggle"]');
   await a.until(() => /key pays/.test(a.text('.gq-q') || ''), 6000, 'question 2, after "Accept."');
   t.see('said first', said[0]);
-  t.check(/^Question 1\./.test(said[0]) && /first real user/.test(said.join(' ')) && /Claude recommends: One engineering team/.test(said.join(' ')) && /Accept, leave it open, or give your own answer/.test(said.join(' ')), 'the question, why, the recommendation and how to answer are read');
+  t.check(/^Question 1\./.test(said[0]) && /first real user/.test(said.join(' ')) && /Claude recommends\. One engineering team/.test(said.join(' ')) && /Accept, leave it open, or give your own answer/.test(said.join(' ')), 'the question, why, the recommendation and how to answer are read');
   t.check(items(a)[0].src === 'accepted', '"Accept." accepts the recommendation');
 
   t.step('B. The next question is read by itself; a longer reply is the author\'s own answer');

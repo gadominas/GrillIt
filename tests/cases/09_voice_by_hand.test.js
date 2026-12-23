@@ -14,19 +14,19 @@ const AI = (n) => ai({ answers: [
   [/You grill one idea/, (sys, user) => QS.slice(0, n)[asked(user)] || { done: true, summary: 'Enough.' }],
 ] });
 
-// The page's iPhone voice, stood in for: each utterance is recorded and ends at once
-function voices(app) {
-  const w = app.win(), said = [];
+// The page's iPhone voice, stood in for before the page starts: each utterance is recorded and ends at once
+const said = [];
+const page = (w) => {
   w.SpeechSynthesisUtterance = function (t) { this.text = t; };
-  w.speechSynthesis = { speak(u) { said.push(u.text); setTimeout(() => u.onend && u.onend(), 5); }, cancel() {} };
-  return said;
-}
+  w.speechSynthesis = { getVoices: () => [{ name: 'Samantha (Enhanced)', voiceURI: 'sam', lang: 'en-US', default: true }, { name: 'Daniel', voiceURI: 'dan', lang: 'en-GB' }],
+    speak(u) { said.push(u.text); setTimeout(() => u.onend && u.onend(), 5); }, cancel() {}, pause() {}, resume() {}, addEventListener() {} };
+};
 
 async function startGrill(t, n) {
   const state = {};
   const s = await server({ state });
   const code = JSON.parse((await s.admin('/admin/creator-codes', { note: 'test' })).text).code;
-  const a = await t.open({ state, routes: AI(n), kc: { GRILLIT_ANTHROPIC_KEY: 'sk-ant-test' }, args: { queryParameters: { create: code } } });
+  const a = await t.open({ state, routes: AI(n), kc: { GRILLIT_ANTHROPIC_KEY: 'sk-ant-test' }, page, args: { queryParameters: { create: code } } });
   a.answer(['Platform ideas']);
   await a.booted();
   await a.until(() => a.$('[data-act="new"]'), 8000, 'the channel');
@@ -41,7 +41,6 @@ const items = (a) => Object.values(a.json(a.path('drafts.json')) || {})[0].items
 
 scenario('voice by hand: 🔊 reads, 🎤 listens; "repeat" and "leave it open"', async (t) => {
   const a = await startGrill(t, 3);
-  const said = voices(a);
   a.tap('[data-act="voice-read"]');
   await a.until(() => said.length, 2000, 'the question read');
   t.check(/first real user/.test(said.join(' ')) && !a.log.dictations.length, '🔊 reads it without listening');
