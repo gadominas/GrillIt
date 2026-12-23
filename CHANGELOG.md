@@ -2,6 +2,17 @@
 
 All notable changes to GrillIt. Generated from `releases.json`; edit that file, not this one.
 
+## 1.6.0 (2026-12-23): Grill by voice
+
+- 🎙 **Questions read aloud**: Turn on 🎙 Voice: each question and its recommended answer are read out, even with the Ring/Silent switch on.
+- 🎤 **Answer by speaking**: Say accept, leave it open, or your own answer; repeat, finish and stop work too.
+- 🗣️ **Hey Siri, Grill my idea**: A Siri shortcut carries on your grill without touching the phone. Settings › Voice shows how to set it up.
+
+**Changes**
+
+- 🔊 Read aloud and 🎤 Answer by voice under every question
+- Settings › Voice: read questions aloud, listen for my answer, and the Siri shortcut's steps
+
 ## 1.5.2 (2026-12-03): Pull to refresh, up to date
 
 - 🔄 **Same pull, same words**: Pull down at the top of a screen to refresh, exactly as before: Pull to refresh, Release to refresh, Refreshing…

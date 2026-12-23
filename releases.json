@@ -4,6 +4,32 @@
   "script": "GrillIt.js",
   "releases": [
     {
+      "version": "1.6.0",
+      "date": "2026-12-23",
+      "title": "Grill by voice",
+      "highlights": [
+        {
+          "icon": "🎙",
+          "title": "Questions read aloud",
+          "text": "Turn on 🎙 Voice: each question and its recommended answer are read out, even with the Ring/Silent switch on."
+        },
+        {
+          "icon": "🎤",
+          "title": "Answer by speaking",
+          "text": "Say accept, leave it open, or your own answer; repeat, finish and stop work too."
+        },
+        {
+          "icon": "🗣️",
+          "title": "Hey Siri, Grill my idea",
+          "text": "A Siri shortcut carries on your grill without touching the phone. Settings › Voice shows how to set it up."
+        }
+      ],
+      "changes": [
+        "🔊 Read aloud and 🎤 Answer by voice under every question",
+        "Settings › Voice: read questions aloud, listen for my answer, and the Siri shortcut's steps"
+      ]
+    },
+    {
       "version": "1.5.2",
       "date": "2026-12-03",
       "title": "Pull to refresh, up to date",
