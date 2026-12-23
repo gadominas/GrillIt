@@ -10,9 +10,9 @@
   ],
   "poster": 31.5,
   "builtFor": {
-    "screens": "1.8.0",
-    "video": "1.8.0",
+    "screens": "1.9.0",
+    "video": "1.9.0",
     "film": "1.7.0",
-    "page": "1.8.0"
+    "page": "1.9.0"
   }
 }

@@ -23,6 +23,8 @@ const CONTEXT = 'Ideas that make our platform teams faster: builds, releases, on
 
 const item = (branch, q, src, a, rec, raisedBy = '') => ({ q, why: '', rec: rec || a, a: src === 'open' ? '' : a, src, branch, raisedBy });
 
+// Icons, as AI would pick them
+const ICONS = { 'idea-ci-cache': { e: '🗄️', c: 'blue' }, 'idea-tokens': { e: '🎨', c: 'pink' }, 'idea-wiki': { e: '🧭', c: 'teal' }, 'idea-oncall': { e: '📟', c: 'amber' }, 'idea-welcome': { e: '🎬', c: 'violet' }, 'idea-demo-day': { e: '🎪', c: 'ember' } };
 // TL;DRs, by idea and version; every number is in the idea or its card
 const TLDR = {
   'idea-ci-cache:2': { gist: 'Stop rebuilding the same modules: a shared cache spares backend pipelines the 20 minutes they repeat on every run.',
@@ -120,7 +122,7 @@ function seed(NOW) {
   run('UPDATE channels SET context = ? WHERE id = ?', CONTEXT, CH.platform);
   for (const i of IDEAS) {
     const last = i.versions[i.versions.length - 1];
-    run('INSERT INTO ideas (id, channel_id, author_id, created_at, updated_at, current_version) VALUES (?, ?, ?, ?, ?, ?)', i.id, CH[i.ch], mid(i.ch, i.author), NOW + i.created, NOW + last.at, i.versions.length);
+    run('INSERT INTO ideas (id, channel_id, author_id, created_at, updated_at, current_version, icon) VALUES (?, ?, ?, ?, ?, ?, ?)', i.id, CH[i.ch], mid(i.ch, i.author), NOW + i.created, NOW + last.at, i.versions.length, JSON.stringify(ICONS[i.id] || { e: '📌', c: 'slate' }));
     i.versions.forEach((v, k) => {
       run('INSERT INTO versions (idea_id, version, title, body, rewritten, created_at, tldr) VALUES (?, ?, ?, ?, ?, ?, ?)', i.id, k + 1, v.title, v.body, v.rewritten ? 1 : 0, NOW + v.at, TLDR[i.id + ':' + (k + 1)] ? JSON.stringify(TLDR[i.id + ':' + (k + 1)]) : null);
       const n = (s) => v.card.filter((x) => x.src === s).length;

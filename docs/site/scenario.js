@@ -160,6 +160,10 @@ module.exports = {
       run: async (h) => { await h.tap('[data-act="idea"][data-v="idea-ci-cache"]'); await h.wait(900); await h.scrollTo('.tldr', 66); } },
     { id: '16-ask', label: 'Ask instead of reading', caption: 'Answers from the idea, its card, comments and channel.',
       run: async (h) => { await h.tap('[data-act="idea"][data-v="idea-ci-cache"]'); await h.wait(900); await h.tap('[data-act="ask-open"]'); await h.wait(500); await h.tap('[data-act="ask-sugg"]:nth-child(3)'); await h.wait(1500); } },
+    { id: '17-further', label: 'Grill further, your way', caption: 'Pick a focus, add your own instructions, or both.',
+      run: async (h) => { await h.tap('[data-act="idea"][data-v="idea-wiki"]'); await h.wait(900); await h.tap('[data-act="focus-open"]'); await h.wait(400); await h.type('#fn', 'Be tough on old links in customer docs.', 5); await h.tap('#focussheet [data-v="security"]'); await h.tap('#focussheet [data-v="rollout"]'); await h.wait(400); } },
+    { id: '18-export', label: 'Ready for a coding agent', caption: 'One Markdown file: decided, open and discussed, kept apart.',
+      run: async (h) => { await h.tap('[data-act="idea"][data-v="idea-ci-cache"]'); await h.wait(900); await h.tap('[data-act="export-open"]'); await h.wait(900); } },
   ],
   // Shots read their drafts and settings from here
   NOW, SERVER,

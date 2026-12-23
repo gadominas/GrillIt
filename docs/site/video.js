@@ -28,7 +28,7 @@ module.exports = {
   routes: [{ match: 'api.anthropic.com/v1/messages', respond: async (req) => {
     const b = req.json() || {}, sys = String(b.system || ''), user = String(((b.messages || [])[0] || {}).content || '');
     await sleep(1600);
-    const out = /You write the TL;DR/.test(sys) ? TLDR : /You rewrite an idea/.test(sys) ? REWRITE : QUESTIONS[asked(user)] || { done: true, summary: 'Settled enough to share.' };
+    const out = /You pick an app icon/.test(sys) ? { icons: [{ n: 1, emoji: '🤝', color: 'green' }] } : /You write the TL;DR/.test(sys) ? TLDR : /You rewrite an idea/.test(sys) ? REWRITE : QUESTIONS[asked(user)] || { done: true, summary: 'Settled enough to share.' };
     return { json: { id: 'msg_demo', type: 'message', role: 'assistant', model: b.model, content: [{ type: 'text', text: JSON.stringify(out) }], usage: { input_tokens: 1400, output_tokens: 180 } } };
   } }],
   run: async (h) => {

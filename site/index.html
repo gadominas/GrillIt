@@ -383,7 +383,7 @@ footer .links{display:flex;flex-wrap:wrap;gap:22px}
       <ol class="steps" id="steps">
         <li class="step on" data-s="0"><time>Monday, 9:10</time><h3>Alex writes down a rough idea</h3>
           <p>A buddy for every new engineer's first month, in two sentences. Claude asks one question at a time and recommends an answer. Alex accepts two, writes two himself and leaves one open.</p>
-          <img class="inline-shot" width="390" height="844" src="assets/screens/02-grill.webp" alt="A grill in progress: Claude asks how Alex will know the buddy month worked, with its recommended answer, the buttons Accept, My answer and Leave open, and Read aloud and Answer by voice under them." loading="lazy"></li>
+          <img class="inline-shot" width="390" height="844" src="assets/screens/02-grill.webp" alt="A grill in progress: Claude asks how Alex will know the buddy month worked, with its recommended answer, the buttons Accept, My answer and Leave open, and Listen to question and Answer by voice under them." loading="lazy"></li>
         <li class="step" data-s="1"><time>Monday, 9:16</time><h3>The write-up is waiting</h3>
           <p>Claude turns his answers into a post. Alex changes a sentence, keeps the open question in it, and posts it to the channel.</p>
           <img class="inline-shot" width="390" height="844" src="assets/screens/04-review.webp" alt="The AI write-up in editable title and text fields, with Post to Platform ideas." loading="lazy"></li>
@@ -394,10 +394,10 @@ footer .links{display:flex;flex-wrap:wrap;gap:22px}
           <p>Jonas asks what happens when a bad build poisons Maya's CI cache. She taps Grill this under his comment. Two questions later, Claude drafts her reply from her decisions; she edits it and posts it under his comment, its grill card one tap away.</p>
           <img class="inline-shot" width="390" height="844" src="assets/screens/06-comments.webp" alt="Jonas's comment on the CI cache idea, marked answered, with Maya's grilled answer under it: 1 own, 1 accepted, 0 open, 2 questions grilled by Claude, and Show the grill." loading="lazy"></li>
         <li class="step" data-s="4"><time>Thursday</time><h3>Comments come back as questions</h3>
-          <p>Alex regrills his wiki idea. Priya's comment is the first question, with her name on it and Claude's recommended answer. He taps Read aloud, then Answer by voice, and what he says is saved as his answer. A comment already answered with a grill isn't asked again.</p>
-          <img class="inline-shot" width="390" height="844" src="assets/screens/05-regrill.webp" alt="A regrill: the first question is Priya's comment, raised by Priya Nair, with Read aloud and Answer by voice under it." loading="lazy"></li>
+          <p>Alex grills his wiki idea further. Priya's comment is the first question, with her name on it and Claude's recommended answer. He taps Listen to question, then Answer by voice, and what he says is saved as his answer. A comment already answered with a grill isn't asked again. Next time he can aim the questions at security, cost or new features instead.</p>
+          <img class="inline-shot" width="390" height="844" src="assets/screens/05-regrill.webp" alt="A regrill: the first question is Priya's comment, raised by Priya Nair, with Listen to question and Answer by voice under it." loading="lazy"></li>
         <li class="step" data-s="5"><time>Friday</time><h3>Version 2 carries its answers</h3>
-          <p>The new card shows who raised what and how it was settled. What's still open comes first, so the next conversation starts in the right place.</p>
+          <p>The new card shows who raised what and how it was settled. What's still open comes first, so the next conversation starts in the right place. When the idea is ready to build, he exports it as one Markdown file for a coding agent, with what's decided and what's still open kept apart.</p>
           <img class="inline-shot" width="390" height="844" src="assets/screens/03-card.webp" alt="A version 2 grill card with the open ownership question first and answers raised by Jonas and Priya." loading="lazy"></li>
       </ol>
     </div>
@@ -439,6 +439,8 @@ footer .links{display:flex;flex-wrap:wrap;gap:22px}
     <img class="wide" src="assets/cards/14-widget.webp" width="360" height="331" alt="The Home Screen widget with new ideas." loading="lazy">
     <img src="assets/cards/15-tldr.webp" width="360" height="840" alt="The idea at a glance: a TL;DR with key numbers, a four-step flow and what is still open." loading="lazy">
     <img src="assets/cards/16-ask.webp" width="360" height="840" alt="Ask instead of reading: a question about an idea and the answer from AI." loading="lazy">
+    <img src="assets/cards/17-further.webp" width="360" height="840" alt="Grill further, your way: eight things to focus on and the author's own instructions." loading="lazy">
+    <img src="assets/cards/18-export.webp" width="360" height="840" alt="Ready for a coding agent: an idea exported as one Markdown file." loading="lazy">
   </div>
 </section>
 
@@ -461,7 +463,7 @@ await eval("(async () => {" + code + "\n})()");</div></div></li>
           <p class="lead">One person deploys the team's server once: a small Cloudflare Worker with a database, on the free plan, in about ten minutes. It stores posts, cards and comments; it never sees an AI key or a grill.</p>
           <div class="code" id="deploy"><button class="copy" type="button" data-copy="deploy">Copy</button>git clone https://github.com/gadominas/GrillIt && cd GrillIt
 worker/deploy.sh      # nine steps, safe to run again</div>
-          <p class="lead" style="margin-top:14px">The wizard signs you in to Cloudflare, creates the database, deploys the server and can issue your first creator code, for whoever starts a channel. A server set up before GrillIt 1.7.0 needs one more deploy to share TL;DRs with the team. The <a href="https://github.com/gadominas/GrillIt/blob/main/worker/README.md">server guide</a> has every step, and how to do it by hand.</p>
+          <p class="lead" style="margin-top:14px">The wizard signs you in to Cloudflare, creates the database, deploys the server and can issue your first creator code, for whoever starts a channel. A server set up before GrillIt 1.7.0 needs one more deploy to share TL;DRs with the team, and one set up before 1.9.0 to share the ideas' icons. The <a href="https://github.com/gadominas/GrillIt/blob/main/worker/README.md">server guide</a> has every step, and how to do it by hand.</p>
         </details>
       </div>
       <aside class="aside">
@@ -479,7 +481,7 @@ worker/deploy.sh      # nine steps, safe to run again</div>
   <div class="wrap">
     <h2>Yours, and your team's</h2>
     <ul>
-      <li><b>Grills stay on your iPhone</b><span>Your team's server only receives what you post: ideas with their TL;DRs, grilled answers, cards, comments and votes. Spoken answers go through Apple's dictation, which Apple may process; GrillIt gets only the text, never audio.</span></li>
+      <li><b>Grills stay on your iPhone</b><span>Your team's server only receives what you post: ideas with their icons and TL;DRs, grilled answers, cards, comments and votes. Spoken answers go through Apple's dictation, which Apple may process; GrillIt gets only the text, never audio.</span></li>
       <li><b>Your key, your provider</b><span>The AI key lives in the iOS Keychain and goes only to Claude or OpenAI. You see every token it uses. Questions you ask AI go only to it, never to your team.</span></li>
       <li><b>No accounts</b><span>Your identity is a secret made on your iPhone. The server keeps only its hash, and invite links work once.</span></li>
       <li><b>Your team's own server</b><span>It runs on your team's Cloudflare account, so your ideas stay where your team decides.</span></li>
