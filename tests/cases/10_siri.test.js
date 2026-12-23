@@ -83,5 +83,8 @@ scenario('Siri: a grill by voice, turn by turn, to the write-up', async (t) => {
   await app.until(() => /compact/.test(app.files[app.path('settings.json')]), 4000, 'the save');
   const kept = JSON.parse(app.files[dp])[id];
   t.check(kept.items.length === 1 && /given to Siri/.test(kept.items[0].a), 'the open app\'s save keeps the answer given to Siri');
+  // the refresh that follows start-up must be back before the window closes, or its answer reaches a page that is gone
+  await app.until(() => (app.win().__logs || []).some((l) => /api GET \/channels\/[^ ]+\/ideas/.test(l)), 6000, 'the start-up refresh');
+  await t.wait(150);
   await t.close(app);
 });
