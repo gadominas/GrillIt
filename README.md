@@ -38,7 +38,7 @@ Write the idea down. Answer the AI's hard questions. Post it with its grill card
 <p align="center">
   <img src="docs/screenshots/04-review.png" width="31%" alt="The review after a grill: Claude's write-up of the author's answers in editable title and text fields, with Post to Platform ideas and Ask more questions.">
   <img src="docs/screenshots/05-regrill.png" width="31%" alt="A regrill becoming version 2: the first question is Priya's comment asking whether the idea duplicates the docs platform migration, raised by Priya Nair.">
-  <img src="docs/screenshots/06-comments.png" width="31%" alt="Votes and three comments on an idea, each marked with the version it was written on, and a box to add a comment.">
+  <img src="docs/screenshots/06-comments.png" width="31%" alt="The comments on an idea, each marked with the version it was written on, one with a grilled answer under it, and the floating Ask AI button.">
 </p>
 <p align="center">
   <img src="docs/screenshots/07-channels.png" width="31%" alt="Three channels with the user's role, member and idea counts, the latest idea and a count of new ideas, and the buttons Join with link and Create channel.">
@@ -119,9 +119,10 @@ What else you need:
 | --- | --- |
 | Join your team | Tap the invite link you were sent, or **Join with link** and paste it |
 | Start a channel | Tap the creator link, or **Create channel** and paste the code |
-| Get the gist of an idea | Open it: the **TL;DR** is at the top, the full idea under it. **Listen to TL;DR** reads it aloud and **Whole idea** reads everything: the text, the decisions, the open questions and the comments (**Next** skips a part), each sentence highlighted as it's read. On an older idea, **✦ Write the TL;DR** makes it for everyone; the author can **Rewrite** it |
-| Ask about an idea | **✦ Ask AI** in the TL;DR. Pick a suggested question or type your own, then follow up |
+| Get the gist of an idea | Open it: the **TL;DR** comes first, the full idea under it. **Listen to TL;DR** reads it aloud and **Whole idea**, under the title, reads everything: the text, the decisions, the open questions and the comments (**Next** skips a part), each sentence highlighted as it's read. On an older idea, **✦ Write the TL;DR** makes it for everyone; the author can **Rewrite** it |
+| Ask about an idea | **✦ Ask AI** floats over the idea while you read. Pick a suggested question or type your own, then follow up |
 | Grill by voice | Turn on **🎙 Voice** at the top of a grill (or Settings › Voice). Each question and its recommendation are read aloud, then dictation opens: say **accept**, **leave it open**, **repeat**, **finish**, **stop**, or just your answer. **Listen to question** and **🎤 Answer by voice** under each question work without voice mode. For hands-free, set up the Siri shortcut below |
+| Comment or vote | Both are under the title: **💬 Comment** opens the field, **Comments** jumps to what's been said, and the arrows vote |
 | Answer a comment with a grill | On your own idea, tap **🔥 Grill this** under a teammate's comment. The AI asks only what you need to answer it (at most 6 questions; Settings › Grilling), drafts the answer from your decisions, and you edit and **Post the answer**: it appears under the comment as a grilled answer, with its card behind **Show the grill**. Your next regrill sees the comment as answered |
 | See what a regrill changed | Open an idea with more than one version and tap **v2**, **v3**…: added words are green, removed ones struck through, and the grill card marks New, Reworded, Settled and Changed questions. **Show changes** beside the versions (or Settings › Appearance) turns the highlights off |
 | Say what a channel is for | Tap **What this channel is for** at the top of the channel to read it in its own sheet; owners and co-owners tap **Edit context** there (or **Say what this channel is for** while it has none). Up to 8,000 characters. Every grill in the channel uses it |
@@ -129,8 +130,8 @@ What else you need:
 | Invite someone | In the channel, tap the people icon › **Invite someone**. Each link works once, for one person |
 | Post an idea | **New idea**, write it roughly, **Start grilling**. Answer each question, then **Finish and write it up**, edit, and **Post** |
 | Pause a grill | Just leave. It stays as a draft at the top of the channel; **Continue** picks it up |
-| Grill further | On your own idea, tap **🔥 Grill further**. Pick what the questions should be about (security, new features, users, technical design, cost, risks, rollout, success), write your own instructions, or both. With nothing chosen, it goes through the open items and every comment since that version. Your answers become the next version. The same choice is on the write-up, before you post |
-| Hand an idea to a coding agent | **Export for coding agents** under the idea: **Save .md file**, **Copy** or **Share text**. **✦ Add an implementation plan** adds tasks and checks, drafted by AI and labelled as not reviewed |
+| Grill further | On your own idea, tap **🔥 Grill further** under the title. Pick what the questions should be about (security, new features, users, technical design, cost, risks, rollout, success), write your own instructions, or both. With nothing chosen, it goes through the open items and every comment since that version. Your answers become the next version. The same choice is on the write-up, before you post |
+| Hand an idea to a coding agent | **Export**, under the idea's title: **Save .md file**, **Copy** or **Share text**. **✦ Add an implementation plan** adds tasks and checks, drafted by AI and labelled as not reviewed |
 | Undo an answer | In a grill, open **answered** and tap **Undo the last answer** |
 | Hand a channel over | Make someone a co-owner. When the owner leaves, the longest-standing co-owner becomes owner |
 | Remove something | Authors delete their whole idea; owners and co-owners can delete any idea or comment. Deleting is permanent |
