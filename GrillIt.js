@@ -23,7 +23,7 @@
  */
 
 // This build's version. When releasing, bump it and add a matching entry to releases.json.
-const VERSION = '1.10.1';
+const VERSION = '1.11.0';
 const APP_ID = 'grillit';   // unique per app, never changes
 const REPO_RAW = 'https://raw.githubusercontent.com/gadominas/GrillIt/main/';
 const SCRIPT_FILE = 'GrillIt.js';   // the script's file name in the repository
@@ -46,6 +46,7 @@ const BLUEPRINTS = [
   { id: 'audio-playback', name: 'Sound with the Ring/Silent switch on', version: '1.0.2', since: '1.6.0' },
   { id: 'read-aloud', name: 'Read aloud and reader', version: '1.2.4', since: '1.8.0' },
   { id: 'pull-to-refresh', name: 'Pull to refresh', version: '1.1.0', since: '1.5.2' },
+  { id: 'portrait-only', name: 'Portrait only', version: '1.0.0', since: '1.11.0' },
 ];
 // What each blueprint is, shown when a Built with row is tapped (settings blueprint, Step 9).
 // Written by `node tools/about.js` in app-blueprints from the versions in BLUEPRINTS; never edit by hand.
@@ -60,6 +61,7 @@ const BLUEPRINT_ABOUT = {
   'audio-playback': { what: "The rule that lets sound you asked for play with the Ring/Silent switch on.", does: "While the app reads, speaks or plays a sound you started, it tells iOS it is a media player, and gives sound back to other apps when it stops.", drives: "Reading aloud, spoken words, timer beeps and any other sound the app makes.", why: "Without it, iOS silently mutes the app while it looks as if it is playing." },
   'read-aloud': { what: "The shared way the app reads text aloud, with an optional reader for articles.", does: "Reads posts, summaries or stories with an iPhone or AI voice, highlights the sentence being read, and shows how much is left.", drives: "The Listen buttons, the player at the bottom, the text view, the reader and Settings › Listening.", why: "You can listen hands-free and always know what is being read, from where, and for how long." },
   'pull-to-refresh': { what: "Pull the screen down from the top to load the latest data, as in any iPhone app.", does: "A small pill follows your finger, says when to let go, spins while the app fetches, and goes away once the new data is on screen.", drives: "The app's main screens; never a sheet, the launch screen, or a task that mustn't be interrupted.", why: "Without it you'd have to find a refresh button every time you want to check for something new." },
+  'portrait-only': { what: "The app stays upright: turn your iPhone or iPad sideways and the screen doesn't turn with it.", does: "When the device turns, the app turns the other way, so it stays upright in your hand, at the place you were, as if rotation were locked.", drives: "Every screen of the app, its sheets and its launch screen; not iOS's own keyboard, prompts and share sheet, which turn with the device.", why: "The app is laid out for portrait; sideways it would squeeze into a wide, short window and lose your place." },
 };
 
 // ---------- config ----------
@@ -1569,12 +1571,10 @@ function clientApp() {
     const pre = $("#logpre"); pre.scrollTop = pre.scrollHeight;
   }
   window.__onLog = () => { if (!logOpen) return; const pre = $("#logpre"); if (!pre) return; const end = pre.scrollTop + pre.clientHeight >= pre.scrollHeight - 30; pre.textContent = logText(); if (end) pre.scrollTop = pre.scrollHeight; };
-  // Always portrait (the <head> script): sideways, the body is the page's scroller and touches arrive turned
+  // Portrait only (app-blueprints · portrait-only): sideways, <body> is the page's scroller inside the turned <html>
   const rot = () => document.documentElement.getAttribute("data-rot") || "";
   const scroller = () => rot() ? document.body : (document.scrollingElement || document.documentElement);
   const toTop = () => { scroller().scrollTop = 0; if (!rot()) window.scrollTo(0, 0); };
-  window.__scrollTop = () => scroller().scrollTop;
-  window.__touchPoint = t => rot() === "90" ? { x: innerHeight - t.clientY, y: t.clientX } : rot() === "-90" ? { x: t.clientY, y: innerWidth - t.clientX } : { x: t.clientX, y: t.clientY };
   const ROLE = { owner: "Owner", coowner: "Co-owner", member: "Member" };
   const canManage = c => c && (c.role === "owner" || c.role === "coowner");
   function armOnce(key, after) {   // destructive actions take two taps, with a ~3.5 s Confirm state
@@ -2877,8 +2877,8 @@ function clientApp() {
       case "plread": raOpen = !raOpen; raHold = 0; renderReadAlong(); return true;
       case "raclose": raOpen = false; renderReadAlong(); return true;
       case "rsseek": { const sg = tts.segs[+t.dataset.s]; if (tts.on && sg) { raHold = 0; seekChar(sg.a0); } return true; }
-      case "plseek": { const r = t.getBoundingClientRect(); const q = rot();   // portrait lock: with the phone sideways the bar runs up or down the screen
-        seekTo(q === "90" ? (r.bottom - e.clientY) / Math.max(1, r.height) : q === "-90" ? (e.clientY - r.top) / Math.max(1, r.height) : (e.clientX - r.left) / Math.max(1, r.width)); return true; }
+      case "plseek": { const r = t.getBoundingClientRect();   // portrait-only turns the box and the point with the page
+        seekTo((e.clientX - r.left) / Math.max(1, r.width)); return true; }
       case "voiceset": {
         const k = t.dataset.k, val = k === "voiceGender" || k === "speechEngine" ? v : +v;
         if (k === "speechEngine" && tts.on) stopSpeaking();
@@ -3018,7 +3018,7 @@ body.locked{overflow:hidden}
 button{font:inherit;color:inherit;background:none;border:0;padding:0;cursor:pointer;text-align:inherit}
 button:focus-visible{outline:2px solid var(--signal);outline-offset:2px;border-radius:6px}
 
-#top{position:sticky;top:0;z-index:5;background:var(--paper);padding:calc(env(safe-area-inset-top) + 12px) 18px 0;border-bottom:1px solid var(--rule)}
+#top{position:sticky;top:0;z-index:5;background:var(--paper);padding:calc(var(--sat) + 12px) 18px 0;border-bottom:1px solid var(--rule)}
 .tb{display:flex;align-items:flex-end;justify-content:space-between;gap:12px}
 .brand{font:700 calc(28px * var(--ts))/1 var(--display);letter-spacing:-.02em;margin:0}
 .status{color:var(--muted);font-size:calc(13.5px * var(--ts));margin-top:6px}
@@ -3029,7 +3029,7 @@ button:focus-visible{outline:2px solid var(--signal);outline-offset:2px;border-r
 #top.busy .rf-spin svg{animation:spin 1s linear infinite}
 /* Pull to refresh (app-blueprints · pull-to-refresh 1.0.0), in GrillIt's palette */
 :root{--ptr-bg:var(--sheet);--ptr-fg:var(--ink);--ptr-accent:var(--signal)}
-#ptr{position:fixed;left:50%;top:env(safe-area-inset-top,0px);transform:translate(-50%,-60px);opacity:0;z-index:30;display:flex;align-items:center;gap:8px;background:var(--ptr-bg);color:var(--ptr-fg);padding:9px 15px;border-radius:999px;font-size:calc(13px * var(--ts,1));font-weight:600;box-shadow:0 6px 18px rgba(0,0,0,.28);pointer-events:none;transition:opacity .15s}
+#ptr{position:fixed;left:50%;top:var(--sat);transform:translate(-50%,-60px);opacity:0;z-index:30;display:flex;align-items:center;gap:8px;background:var(--ptr-bg);color:var(--ptr-fg);padding:9px 15px;border-radius:999px;font-size:calc(13px * var(--ts,1));font-weight:600;box-shadow:0 6px 18px rgba(0,0,0,.28);pointer-events:none;transition:opacity .15s}
 #ptr .ptri{display:inline-block;font-size:calc(16px * var(--ts,1));line-height:1}
 #ptr.ready{color:var(--ptr-accent)}
 #ptr.busy{transition:transform .2s,opacity .15s}
@@ -3067,10 +3067,10 @@ button:focus-visible{outline:2px solid var(--signal);outline-offset:2px;border-r
 
 .sheet{position:fixed;inset:0;z-index:10;background:var(--paper);transform:translateY(102%);transition:transform .28s ease;overflow-y:auto;-webkit-overflow-scrolling:touch}
 .sheet.open{transform:none}
-.sh-head{position:sticky;top:0;z-index:2;background:var(--paper);display:flex;justify-content:space-between;align-items:center;padding:calc(env(safe-area-inset-top) + 14px) 18px 12px;border-bottom:1px solid var(--rule)}
+.sh-head{position:sticky;top:0;z-index:2;background:var(--paper);display:flex;justify-content:space-between;align-items:center;padding:calc(var(--sat) + 14px) 18px 12px;border-bottom:1px solid var(--rule)}
 .sh-head h2{font:700 calc(24px * var(--ts))/1 var(--display);margin:0}
 .link{color:var(--signal);font-weight:600;font-size:16px}
-.sh-body{padding:16px 18px calc(env(safe-area-inset-bottom) + 40px)}
+.sh-body{padding:16px 18px calc(var(--sab) + 40px)}
 .field{display:flex;gap:8px}
 .field input{flex:1;min-width:0;font:16px var(--sans);padding:11px 13px;border-radius:10px;border:1px solid var(--rule);background:var(--sheet);color:var(--ink)}
 .field input:focus{outline:2px solid var(--signal);outline-offset:-1px}
@@ -3089,8 +3089,8 @@ button.srow.bp{width:100%;background:none;border:0;border-bottom:1px solid var(-
 .switch.on::after{transform:translateX(18px)}
 .ico{width:16px;height:16px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round;vertical-align:-3px;margin-right:5px;flex:none}
 .ico path:first-child{fill:currentColor;stroke:none}
-#toast{position:fixed;left:50%;bottom:calc(env(safe-area-inset-bottom) + 22px);transform:translate(-50%,20px);opacity:0;pointer-events:none;z-index:20;
-  background:var(--ink);color:var(--paper);padding:10px 16px;border-radius:12px;font-size:14px;font-weight:500;max-width:88vw;text-align:center;transition:opacity .2s,transform .2s}
+#toast{position:fixed;left:50%;bottom:calc(var(--sab) + 22px);transform:translate(-50%,20px);opacity:0;pointer-events:none;z-index:20;
+  background:var(--ink);color:var(--paper);padding:10px 16px;border-radius:12px;font-size:14px;font-weight:500;max-width:calc(88 * var(--pvw));text-align:center;transition:opacity .2s,transform .2s}
 #toast.on{opacity:1;transform:translate(-50%,0)}
 .booting{display:flex;align-items:center;justify-content:center;gap:10px;padding:80px 20px;color:var(--muted);font-size:calc(14px * var(--ts))}
 .startlog{white-space:pre-wrap;font:12px/1.45 ui-monospace,Menlo,monospace;background:var(--sheet);border:1px solid var(--rule);border-radius:10px;padding:10px;margin:8px 0;color:var(--ink-2);-webkit-user-select:text;user-select:text;max-height:260px;overflow:auto}
@@ -3109,7 +3109,7 @@ button.srow.bp{width:100%;background:none;border:0;border-bottom:1px solid var(-
 #upd{position:fixed;inset:0;z-index:48;background:rgba(0,0,0,.55);display:flex;align-items:flex-end}
 .updtag.warn{background:var(--danger);color:#fff}
 .danger-fill{background:var(--danger);color:#fff}
-.updp{width:100%;background:var(--sheet);color:var(--ink);border-radius:22px 22px 0 0;padding:20px 18px calc(16px + env(safe-area-inset-bottom));display:flex;flex-direction:column;gap:8px;animation:updup .25s ease-out}
+.updp{width:100%;background:var(--sheet);color:var(--ink);border-radius:22px 22px 0 0;padding:20px 18px calc(16px + var(--sab));display:flex;flex-direction:column;gap:8px;animation:updup .25s ease-out}
 @keyframes updup{from{transform:translateY(40px);opacity:.4}}
 .updtag{align-self:flex-start;background:var(--signal);color:var(--sheet);font-size:12px;font-weight:800;padding:4px 10px;border-radius:999px;letter-spacing:.02em}
 .updt{margin:6px 0 0;font:700 calc(22px * var(--ts))/1.2 var(--display);letter-spacing:-.01em}
@@ -3154,13 +3154,13 @@ button.srow.bp{width:100%;background:none;border:0;border-bottom:1px solid var(-
   #aiinv,#aiinv.out,.aiinv-card,#aiinv.out .aiinv-card,.aiinv-perks li,.aiinv-spark,.aiinv-go,.aiinv-nudge{animation:none}
   #aiinv.out{opacity:0;transition:opacity .2s}
 }
-.ver{text-align:center;color:var(--muted);font-size:12px;margin:0;padding:0 0 calc(env(safe-area-inset-bottom) + 24px)}
+.ver{text-align:center;color:var(--muted);font-size:12px;margin:0;padding:0 0 calc(var(--sab) + 24px)}
 #aisheet{z-index:14}
 #bpabout{position:fixed;inset:0;z-index:15;pointer-events:none}
 #bpabout.open{pointer-events:auto}
 .bp-dim{position:absolute;inset:0;background:rgba(0,0,0,.45);opacity:0;transition:opacity .2s}
 #bpabout.open .bp-dim{opacity:1}
-.bp-card{position:absolute;left:0;right:0;bottom:0;max-height:86vh;overflow-y:auto;-webkit-overflow-scrolling:touch;background:var(--paper);color:var(--ink);border-top:1px solid var(--rule);border-radius:20px 20px 0 0;padding:18px 20px calc(env(safe-area-inset-bottom) + 28px);transform:translateY(102%);transition:transform .28s ease}
+.bp-card{position:absolute;left:0;right:0;bottom:0;max-height:calc(86 * var(--pvh));overflow-y:auto;-webkit-overflow-scrolling:touch;background:var(--paper);color:var(--ink);border-top:1px solid var(--rule);border-radius:20px 20px 0 0;padding:18px 20px calc(var(--sab) + 28px);transform:translateY(102%);transition:transform .28s ease}
 #bpabout.open .bp-card{transform:none}
 .bp-top{display:flex;align-items:flex-start;gap:12px;margin-bottom:6px}
 .bp-kick{display:block;font:700 calc(11.5px * var(--ts))/1.2 var(--sans);letter-spacing:.08em;text-transform:uppercase;color:var(--signal)}
@@ -3256,7 +3256,7 @@ textarea.cfgin.wide{resize:vertical}
 .backbtn span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .backbtn svg{width:20px;height:20px;flex:none;fill:none;stroke:currentColor;stroke-width:2.4;stroke-linecap:round;stroke-linejoin:round}
 .icon svg circle,.icon svg path{vector-effect:non-scaling-stroke}
-#view{max-width:720px;margin:0 auto;padding:0 0 calc(env(safe-area-inset-bottom) + 30px)}
+#view{max-width:720px;margin:0 auto;padding:0 0 calc(var(--sab) + 30px)}
 .pad-x{padding:0 18px}
 .center{text-align:center}
 .lh{font:700 calc(12.5px * var(--ts))/1.2 var(--sans);letter-spacing:.08em;text-transform:uppercase;color:var(--muted);margin:22px 18px 8px}
@@ -3339,16 +3339,16 @@ html[data-font=serif] .i-body{font-family:var(--serif)}
 .tile.main{background:var(--ink);border-color:var(--ink);color:var(--paper)}
 .tile.nokey{filter:grayscale(1);opacity:.55}
 .tile.armed{flex:none;padding:0 12px;background:var(--danger);border-color:var(--danger);color:var(--paper);font-size:calc(14px * var(--ts));font-weight:700}
-#cmts-h{scroll-margin-top:calc(env(safe-area-inset-top) + 76px)}
+#cmts-h{scroll-margin-top:calc(var(--sat) + 76px)}
 /* Ask AI floats while an idea is read (1.10.0): under every sheet, above the player, away while you write a comment */
-#askfab{position:fixed;right:16px;bottom:calc(env(safe-area-inset-bottom) + 16px);z-index:6;width:52px;height:52px;padding:0;border-radius:50%;background:var(--ink);color:var(--paper);font-size:24px;line-height:52px;text-align:center;box-shadow:0 8px 24px rgba(0,0,0,.28)}
+#askfab{position:fixed;right:16px;bottom:calc(var(--sab) + 16px);z-index:6;width:52px;height:52px;padding:0;border-radius:50%;background:var(--ink);color:var(--paper);font-size:24px;line-height:52px;text-align:center;box-shadow:0 8px 24px rgba(0,0,0,.28)}
 #askfab[hidden],body:has(#cb:focus) #askfab{display:none}
 #askfab:active{transform:scale(.96)}
-body.playing #askfab{bottom:calc(env(safe-area-inset-bottom) + 112px)}
-body.fab #view{padding-bottom:calc(env(safe-area-inset-bottom) + 84px)}
-body.fab.playing #view{padding-bottom:calc(env(safe-area-inset-bottom) + 184px)}
-body.fab #toast{bottom:calc(env(safe-area-inset-bottom) + 76px)}
-body.fab.playing #toast{bottom:calc(env(safe-area-inset-bottom) + 172px)}
+body.playing #askfab{bottom:calc(var(--sab) + 112px)}
+body.fab #view{padding-bottom:calc(var(--sab) + 84px)}
+body.fab.playing #view{padding-bottom:calc(var(--sab) + 184px)}
+body.fab #toast{bottom:calc(var(--sab) + 76px)}
+body.fab.playing #toast{bottom:calc(var(--sab) + 172px)}
 .vote{display:flex;align-items:center;gap:4px;background:var(--sheet);border:1px solid var(--rule);border-radius:20px;padding:2px 6px}
 .vote b{min-width:1.6em;text-align:center}
 .vb{width:32px;height:32px;display:grid;place-items:center;color:var(--muted)}
@@ -3450,7 +3450,7 @@ body.fab.playing #toast{bottom:calc(env(safe-area-inset-bottom) + 172px)}
 .rd-ab.err{color:var(--danger)}
 .rd-sugg{display:flex;flex-wrap:wrap;gap:8px}
 .rd-sugg .chip{padding:9px 14px;border-radius:18px;border:1.5px solid var(--rule);background:var(--sheet);color:var(--ink-2);font-size:calc(14px * var(--ts));font-weight:600;text-align:left}
-.ask-c{position:sticky;bottom:calc(env(safe-area-inset-bottom) + 12px);margin:0}
+.ask-c{position:sticky;bottom:calc(var(--sab) + 12px);margin:0}
 /* Read aloud (app-blueprints · read-aloud 1.2.4): player, mode labels, highlighting, text view. GrillIt adds the QUESTION label. */
 .ico{width:17px;height:17px;margin-right:5px;flex:none;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round;vertical-align:-3px}
 .gh-listen{display:inline-flex;align-items:center;color:var(--signal);font-weight:600;font-size:calc(13.5px * var(--ts))}
@@ -3458,7 +3458,7 @@ body.fab.playing #toast{bottom:calc(env(safe-area-inset-bottom) + 172px)}
 .tl-listen{display:flex;flex-wrap:wrap;gap:8px;margin:14px 0 4px}
 .card.speaking{box-shadow:inset 4px 0 0 var(--amber)}
 .voicesel{display:block;width:100%;margin-top:8px;font:16px var(--sans);color:var(--ink);background:var(--paper);border:1px solid var(--rule);border-radius:9px;padding:9px 10px}
-#player{position:fixed;left:10px;right:10px;bottom:calc(env(safe-area-inset-bottom) + 10px);z-index:30;display:flex;align-items:center;gap:8px;padding:10px 10px 10px 14px;border-radius:16px;background:var(--ink);color:var(--paper);box-shadow:0 8px 28px rgba(0,0,0,.28)}
+#player{position:fixed;left:10px;right:10px;bottom:calc(var(--sab) + 10px);z-index:30;display:flex;align-items:center;gap:8px;padding:10px 10px 10px 14px;border-radius:16px;background:var(--ink);color:var(--paper);box-shadow:0 8px 28px rgba(0,0,0,.28)}
 #player[hidden]{display:none}
 #player{flex-wrap:wrap}
 .pl-foot{flex-basis:100%;display:flex;align-items:center;gap:10px;margin-top:2px}
@@ -3466,10 +3466,10 @@ body.fab.playing #toast{bottom:calc(env(safe-area-inset-bottom) + 172px)}
 .pl-prog::before{content:"";position:absolute;left:0;right:0;height:4px;border-radius:2px;background:rgba(127,127,127,.35)}
 .pl-prog i{position:relative;display:block;height:4px;width:0;border-radius:2px;background:var(--signal);transition:width .25s linear}
 #plTime{font-size:11.5px;opacity:.8;white-space:nowrap;font-variant-numeric:tabular-nums}
-body.playing #view{padding-bottom:calc(env(safe-area-inset-bottom) + 130px)}
-body.playing .sh-body{padding-bottom:calc(env(safe-area-inset-bottom) + 140px)}
-body.playing .ask-c{bottom:calc(env(safe-area-inset-bottom) + 112px)}
-body.playing #toast{bottom:calc(env(safe-area-inset-bottom) + 112px)}
+body.playing #view{padding-bottom:calc(var(--sab) + 130px)}
+body.playing .sh-body{padding-bottom:calc(var(--sab) + 140px)}
+body.playing .ask-c{bottom:calc(var(--sab) + 112px)}
+body.playing #toast{bottom:calc(var(--sab) + 112px)}
 .rs{border-radius:4px;transition:background .2s,color .2s,opacity .2s;cursor:pointer;-webkit-box-decoration-break:clone;box-decoration-break:clone}
 .rs-done{opacity:.45}
 .rs-now{background:var(--signal-wash);color:var(--ink);box-shadow:0 0 0 2px var(--signal-wash),inset 0 -2px 0 var(--signal)}
@@ -3558,13 +3558,6 @@ html[data-theme="night"] .cmt .answered,html[data-theme="slate"] .cmt .answered{
 .gi-gone{margin-top:14px}
 .gi-gone>b{display:block;font-size:calc(12.5px * var(--ts));color:var(--muted);margin:0 0 6px}
 .gi.removed{opacity:.8;box-shadow:inset 3px 0 0 rgba(239,68,68,.7)}
-/* Always portrait: sideways, the page turns the other way and the body becomes its scroller (the <head> script sets data-rot) */
-html[data-rot]{overflow:hidden;height:100%}
-html[data-rot] body{position:fixed;top:0;left:0;width:100vh;height:100vw;overflow-x:hidden;overflow-y:auto;-webkit-overflow-scrolling:touch;transform-origin:0 0}
-html[data-rot="90"] body{transform:rotate(-90deg) translateX(-100%)}
-html[data-rot="-90"] body{transform:rotate(90deg) translateY(-100%)}
-html[data-rot="90"] #top,html[data-rot="90"] .sh-head{padding-top:calc(env(safe-area-inset-left) + 14px)}
-html[data-rot="-90"] #top,html[data-rot="-90"] .sh-head{padding-top:calc(env(safe-area-inset-right) + 14px)}
 /* Loading: three embers; after 8 s, Try again and the log (pure CSS, so it shows even if a script stalls) */
 .loading{display:flex;flex-direction:column;align-items:center;text-align:center;gap:12px;padding:64px 22px 40px;color:var(--ink-2)}
 .loading .ld-t{font-size:calc(15px * var(--ts));font-weight:600;color:var(--ink)}
@@ -3579,9 +3572,9 @@ html[data-rot="-90"] #top,html[data-rot="-90"] .sh-head{padding-top:calc(env(saf
 .ld-m{margin:0 0 12px;color:var(--muted);font-size:calc(14px * var(--ts));max-width:30em}
 .ld-acts{display:flex;flex-wrap:wrap;gap:8px;justify-content:center}
 .ld-log{width:100%;max-width:560px;margin-top:6px;text-align:left}
-.ld-log pre,.console{white-space:pre-wrap;word-break:break-word;font:12px/1.5 ui-monospace,"SF Mono",Menlo,monospace;background:#0B0E12;color:#D7DEE7;border-radius:12px;padding:12px 14px;max-height:46vh;overflow:auto;-webkit-user-select:text;user-select:text}
+.ld-log pre,.console{white-space:pre-wrap;word-break:break-word;font:12px/1.5 ui-monospace,"SF Mono",Menlo,monospace;background:#0B0E12;color:#D7DEE7;border-radius:12px;padding:12px 14px;max-height:calc(46 * var(--pvh));overflow:auto;-webkit-user-select:text;user-select:text}
 .ld-log .sm{margin-top:8px}
-.console{max-height:62vh;margin:12px 0 4px}
+.console{max-height:calc(62 * var(--pvh));margin:12px 0 4px}
 #logsheet{z-index:16}
 @media (prefers-reduced-motion:reduce){.embers i{animation:none;height:18px;opacity:.9}}
 .link.danger{color:var(--danger)}
@@ -3617,26 +3610,123 @@ const SETTINGS_SVG = `<svg viewBox="0 0 24 24"><path d="M4 7h9M17 7h3M4 17h3M11 
 const THEME_IDS = ["ink", "sepia", "mint", "contrast", "slate", "night"];
 const initTheme = THEME_IDS.includes(settings.theme) ? settings.theme : (Device.isUsingDarkAppearance() ? "night" : "ink");
 
+// Portrait only (app-blueprints · portrait-only 1.0.0), generated from portrait-head.html by tools/portrait-snippet.js.
+// Paste above buildHTML() and put ${PORTRAIT_HEAD} in the <head> of every page the app builds, right after the viewport
+// <meta> and before any other <style> or <script>. Never edit it by hand: change portrait-head.html and regenerate.
+const PORTRAIT_HEAD = [
+  "<style>",
+  "/* Portrait only (app-blueprints · portrait-only): sideways, <html> turns the other way and stays upright on the phone,",
+  "   and <body> becomes the page's scroller inside it, so position:fixed parts (sheets, bars, toasts) stay put while it scrolls.",
+  "   --sat --sab --sal --sar: the safe-area insets on the page's own top, bottom, left and right; --pvh --pvw: 1% of the",
+  "   page's own height and width. Use them in place of env(safe-area-inset-*) and vh/vw, which follow the glass. */",
+  "html{--sat:env(safe-area-inset-top,0px);--sab:env(safe-area-inset-bottom,0px);--sal:env(safe-area-inset-left,0px);--sar:env(safe-area-inset-right,0px);--pvh:1vh;--pvw:1vw}",
+  "html[data-rot]{width:100vh;height:100vw;overflow:hidden;transform-origin:0 0;--pvh:1vw;--pvw:1vh}",
+  "html[data-rot=\"90\"]{transform:rotate(-90deg) translateX(-100%);--sat:env(safe-area-inset-left,0px);--sab:env(safe-area-inset-right,0px);--sal:env(safe-area-inset-bottom,0px);--sar:env(safe-area-inset-top,0px)}",
+  "html[data-rot=\"-90\"]{transform:rotate(90deg) translateY(-100%);--sat:env(safe-area-inset-right,0px);--sab:env(safe-area-inset-left,0px);--sal:env(safe-area-inset-top,0px);--sar:env(safe-area-inset-bottom,0px)}",
+  "html[data-rot] body{box-sizing:border-box;height:100%;min-height:0;margin:0;overflow-x:hidden;overflow-y:auto;-webkit-overflow-scrolling:touch}",
+  "</style>",
+  "<script>",
+  "// Portrait only (app-blueprints · portrait-only). Scriptable can't lock its window's orientation and iOS doesn't let a",
+  "// page lock it, so when the phone turns sideways <html> turns the other way (data-rot on <html>, the CSS above) and",
+  "// stays upright on the phone, as if rotation were locked. While it's turned, the page still sees a portrait world:",
+  "// touch and mouse coordinates, getBoundingClientRect(), elementFromPoint(), innerWidth/innerHeight and the window's",
+  "// scrolling (scrollY, scrollTo, scroll events, document.scrollingElement) are all in the upright page's terms, so the",
+  "// app's own code needs no changes. Runs first in <head>; ES5, no backticks, no template placeholders.",
+  "(function () {",
+  "  var W = window, D = document, H = D.documentElement;",
+  "  if (W.__portrait) return;",
+  "  function desc(o, k) { for (var p = o; p; p = Object.getPrototypeOf(p)) { var d = Object.getOwnPropertyDescriptor(p, k); if (d) return d; } return null; }",
+  "  function reader(o, k) { var d = desc(o, k); return !d ? function () { return 0; } : d.get ? function () { return d.get.call(o); } : function () { return d.value; }; }",
+  "  function def(o, k, d) { try { d.configurable = true; Object.defineProperty(o, k, d); return true; } catch (e) { return false; } }",
+  "  var real = {",
+  "    w: reader(W, 'innerWidth'), h: reader(W, 'innerHeight'),",
+  "    angle: function () {",
+  "      var a = W.screen && screen.orientation && typeof screen.orientation.angle === 'number' ? screen.orientation.angle : (typeof W.orientation === 'number' ? W.orientation : 0);",
+  "      return ((a % 360) + 360) % 360;",
+  "    }",
+  "  };",
+  "  var rot = '', pos = 0, busy = false;",
+  "  var seGet = (desc(D, 'scrollingElement') || {}).get, stD = desc(Element.prototype, 'scrollTop') || desc(H, 'scrollTop');",
+  "  var sX = reader(W, 'scrollX'), sY = reader(W, 'scrollY'), wScrollTo = W.scrollTo, wScrollBy = W.scrollBy;",
+  "  function docScroller() { return (seGet && seGet.call(D)) || H; }",
+  "  function scroller() { return rot && D.body ? D.body : docScroller(); }",
+  "  // a point on the glass → the same point on the upright page, and back",
+  "  function pt(x, y) { var w = real.w(), h = real.h(); return rot === '90' ? { x: h - y, y: x } : rot === '-90' ? { x: y, y: w - x } : { x: x, y: y }; }",
+  "  function glass(x, y) { var w = real.w(), h = real.h(); return rot === '90' ? { x: y, y: h - x } : rot === '-90' ? { x: w - y, y: x } : { x: x, y: y }; }",
+  "  function rect(x, y, w, h) { return W.DOMRect ? new DOMRect(x, y, w, h) : { x: x, y: y, left: x, top: y, width: w, height: h, right: x + w, bottom: y + h }; }",
+  "",
+  "  // touches and clicks arrive in the page's terms",
+  "  function turnEvents(proto) {",
+  "    if (!proto) return;",
+  "    var cx = desc(proto, 'clientX'), cy = desc(proto, 'clientY'), px = desc(proto, 'pageX'), py = desc(proto, 'pageY');",
+  "    if (!cx || !cx.get || !cy || !cy.get) return;",
+  "    var at = function (e) { return pt(cx.get.call(e), cy.get.call(e)); };",
+  "    def(proto, 'clientX', { enumerable: true, get: function () { return rot ? at(this).x : cx.get.call(this); } });",
+  "    def(proto, 'clientY', { enumerable: true, get: function () { return rot ? at(this).y : cy.get.call(this); } });",
+  "    if (px && px.get) def(proto, 'pageX', { enumerable: true, get: function () { return rot ? at(this).x + D.body.scrollLeft : px.get.call(this); } });",
+  "    if (py && py.get) def(proto, 'pageY', { enumerable: true, get: function () { return rot ? at(this).y + D.body.scrollTop : py.get.call(this); } });",
+  "  }",
+  "  turnEvents(W.MouseEvent && MouseEvent.prototype);",
+  "  turnEvents(W.Touch && Touch.prototype);",
+  "",
+  "  // boxes and hit-testing in the page's terms",
+  "  var gbr = Element.prototype.getBoundingClientRect;",
+  "  Element.prototype.getBoundingClientRect = function () {",
+  "    var r = gbr.apply(this, arguments);",
+  "    if (!rot) return r;",
+  "    var w = real.w(), h = real.h();",
+  "    return rot === '90' ? rect(h - r.bottom, r.left, r.height, r.width) : rect(r.top, w - r.right, r.height, r.width);",
+  "  };",
+  "  var efp = D.elementFromPoint;",
+  "  if (efp) D.elementFromPoint = function (x, y) { if (rot) { var g = glass(x, y); x = g.x; y = g.y; } return efp.call(D, x, y); };",
+  "",
+  "  // the window's size and scrolling are the page's",
+  "  def(W, 'innerWidth', { get: function () { return rot ? real.h() : real.w(); } });",
+  "  def(W, 'innerHeight', { get: function () { return rot ? real.w() : real.h(); } });",
+  "  def(W, 'scrollY', { get: function () { return rot ? D.body.scrollTop : sY(); } });",
+  "  def(W, 'pageYOffset', { get: function () { return rot ? D.body.scrollTop : sY(); } });",
+  "  def(W, 'scrollX', { get: function () { return rot ? D.body.scrollLeft : sX(); } });",
+  "  def(W, 'pageXOffset', { get: function () { return rot ? D.body.scrollLeft : sX(); } });",
+  "  W.scrollTo = W.scroll = function () { return rot ? D.body.scrollTo.apply(D.body, arguments) : wScrollTo.apply(W, arguments); };",
+  "  W.scrollBy = function () { return rot ? D.body.scrollBy.apply(D.body, arguments) : wScrollBy.apply(W, arguments); };",
+  "  if (seGet) def(D, 'scrollingElement', { get: function () { return scroller(); } });",
+  "  if (stD && stD.get) def(H, 'scrollTop', { get: function () { return rot ? D.body.scrollTop : stD.get.call(H); }, set: function (v) { if (rot) D.body.scrollTop = v; else stD.set.call(H, v); } });",
+  "",
+  "  // the body's scroll is the window's: relay it, and remember where the reader is so a turn keeps the place",
+  "  D.addEventListener('scroll', function (e) {",
+  "    if (busy) return;",
+  "    var s = scroller();",
+  "    if ((real.w() > real.h()) === !!rot && (e.target === D || e.target === s)) pos = s.scrollTop;   // not mid-turn",
+  "    if (rot && e.target === D.body) { busy = true; try { D.dispatchEvent(new Event('scroll', { bubbles: true })); } catch (x) {} busy = false; }",
+  "  }, true);",
+  "",
+  "  function apply() {",
+  "    var a = real.angle(), side = real.w() > real.h() && (a === 90 || a === 270), r = side ? (a === 90 ? '90' : '-90') : '';",
+  "    if (r === rot) return;",
+  "    var keep = pos;",
+  "    rot = r;",
+  "    if (r) H.setAttribute('data-rot', r); else H.removeAttribute('data-rot');",
+  "    // turned, the window itself must not stay scrolled (it would shift the whole turned page off the glass): the body scrolls",
+  "    var put = function () { if (!D.body) return; busy = true; if (rot) { wScrollTo.call(W, 0, 0); D.body.scrollTop = keep; } else wScrollTo.call(W, 0, keep); busy = false; pos = keep; };",
+  "    put();",
+  "    if (W.requestAnimationFrame) requestAnimationFrame(put);",
+  "  }",
+  "  W.__portrait = { apply: apply, real: real, rot: function () { return rot; }, scroller: scroller, toPage: pt, toGlass: glass };",
+  "  // shared names other blueprints read (pull to refresh): the page's scroll position and a touch's point on the page",
+  "  W.__scrollTop = function () { return scroller().scrollTop; };",
+  "  W.__touchPoint = function (t) { return { x: t.clientX, y: t.clientY }; };",
+  "  apply();",
+  "  W.addEventListener('resize', apply);",
+  "  W.addEventListener('orientationchange', function () { apply(); setTimeout(apply, 120); });",
+  "  if (W.screen && screen.orientation && screen.orientation.addEventListener) screen.orientation.addEventListener('change', apply);",
+  "})();",
+  "</script>",
+].join('\n');
+
 const buildHTML = () => `<!doctype html><html data-theme="${initTheme}" data-font="${settings.font === "serif" ? "serif" : "sans"}" style="--ts:${+settings.textSize || 1}"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, minimum-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+${PORTRAIT_HEAD}
 <script>
-// Always portrait. Scriptable can't lock its window's orientation and iOS doesn't let a page lock it, so when the iPhone
-// turns sideways the page turns the other way (data-rot on <html>, CSS below): it stays upright on the phone, as if locked.
-(function () {
-  function angle() {
-    var a = screen.orientation && typeof screen.orientation.angle === "number" ? screen.orientation.angle : (typeof window.orientation === "number" ? window.orientation : 0);
-    return ((a % 360) + 360) % 360;
-  }
-  function apply() {
-    var a = angle(), side = innerWidth > innerHeight && (a === 90 || a === 270), r = side ? (a === 90 ? "90" : "-90") : "";
-    var h = document.documentElement;
-    if (r) h.setAttribute("data-rot", r); else h.removeAttribute("data-rot");
-  }
-  apply();
-  addEventListener("orientationchange", function () { apply(); setTimeout(apply, 120); });
-  addEventListener("resize", apply);
-  if (screen.orientation && screen.orientation.addEventListener) screen.orientation.addEventListener("change", apply);
-})();
 // What's happening: every line Scriptable logs (start-up, files, server, AI) arrives here, for the console and Copy
 window.__logs = [];
 window.__log = function (line) { window.__logs.push(line); if (window.__logs.length > 400) window.__logs.shift(); if (window.__onLog) window.__onLog(line); };
