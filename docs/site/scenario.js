@@ -118,7 +118,7 @@ module.exports = {
     };
     return {
       files,
-      keychain: { GRILLIT_ANTHROPIC_KEY: 'sk-ant-demo-0000000000001234', GRILLIT_DEVICE_SECRET: ME.secret, GRILLIT_DEVICE_ID: ME.device },
+      keychain: Object.assign({ GRILLIT_ANTHROPIC_KEY: 'sk-ant-demo-0000000000001234', GRILLIT_DEVICE_SECRET: ME.secret, GRILLIT_DEVICE_ID: ME.device }, shot.keychain),   // the film adds a demo OpenAI key (promo.js)
       alerts: [],
       routes: [
         serverRoute(sql),
