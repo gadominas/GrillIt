@@ -6,7 +6,7 @@ The app follows the app-blueprints [testing recipe](https://github.com/gadominas
 # app-blueprints checked out next to this repository
 (cd ../app-blueprints/testkit && npm ci)
 node ../app-blueprints/testkit/bin/run.js        # lint, the blueprint packs, tests/cases
-node worker/test/run.mjs                         # the Worker alone: 91 checks (Node 22+)
+node worker/test/run.mjs                         # the Worker alone: 99 checks (Node 22+)
 ```
 
 | Scenario | What it covers |
@@ -24,6 +24,7 @@ node worker/test/run.mjs                         # the Worker alone: 91 checks (
 | 13 read aloud | The AI voice by default with an OpenAI key; read to the end it stops, without dictation; TL;DR and full idea marked in place; player, text view, pause, stop; a failed AI voice carries on with the iPhone's; Settings › Listening; characters counted |
 | 14 icon, focus, export | The icon is picked after posting, shared, and can be changed; the focus and the author's instructions reach the AI, the grill and the card; the Markdown keeps decided, open and discussed apart; the plan is optional and labelled; Copy gives what is shown |
 | 15 web link | The Share sheet shares nothing until asked and says what stays private; the link opens the idea without an account; the same link next time; two taps turn it off; an older server is named |
+| 16 status | Raw at version 1, WIP from version 2; Done and Cancelled by hand, for everyone; a new version is WIP again; the Markdown and the AI know; a cancelled idea is crossed out, not hidden; an older server is named and the old status comes back |
 | 02 older server | The 1.1 app with a 1.0 server (no `/brief`): grilling works, without the channel's ideas, and says so |
 
 Screenshots and the intro video come from `docs/site/` (repo-site): `scenario.js` and `seed.js` for the cards, `video.js` for the video, recorded with repo-site's `record-video.js` and `video-card.js`.
