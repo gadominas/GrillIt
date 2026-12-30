@@ -289,7 +289,7 @@ footer .links{display:flex;flex-wrap:wrap;gap:22px}
         <a class="btn btn-main" href="#install"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4v11M7 10l5 5 5-5M5 20h14"/></svg>Install GrillIt free</a>
         <a class="btn btn-line" href="#video"><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M8 5.5v13l11-6.5z"/></svg>Watch it, 43 seconds</a>
       </div>
-      <p class="facts">Free for iPhone and iPad, in the free Scriptable app. Posting uses your own Claude or OpenAI key; reading and commenting need none. Questions can be read aloud and answered by voice, in English, even hands-free with a Siri shortcut.</p>
+      <p class="facts">Free for iPhone and iPad, in the free Scriptable app. Posting uses your own Claude or OpenAI key; reading and commenting need none. Questions can be read aloud and answered by voice, in English, even hands-free with a Siri shortcut. A web link lets anyone read an idea without the app.</p>
     </div>
     <!-- PER APP: the live demo (PRODUCT-SITE.md › 2). The app's main job as something a visitor can try in five seconds,
          playing by itself until they tap, then theirs. Plain HTML, CSS and JS here, with invented content, labelled as an example. -->
@@ -397,7 +397,7 @@ footer .links{display:flex;flex-wrap:wrap;gap:22px}
           <p>Alex grills his wiki idea further. Priya's comment is the first question, with her name on it and Claude's recommended answer. He taps Listen to question, then Answer by voice, and what he says is saved as his answer. A comment already answered with a grill isn't asked again. Next time he can aim the questions at security, cost or new features instead.</p>
           <img class="inline-shot" width="390" height="844" src="assets/screens/05-regrill.webp" alt="A regrill: the first question is Priya's comment, raised by Priya Nair, with Listen to question and Answer by voice under it." loading="lazy"></li>
         <li class="step" data-s="5"><time>Friday</time><h3>Version 2 carries its answers</h3>
-          <p>The new card shows who raised what and how it was settled. What's still open comes first, so the next conversation starts in the right place. When the idea is ready to build, he exports it as one Markdown file for a coding agent, with what's decided and what's still open kept apart.</p>
+          <p>The new card shows who raised what and how it was settled. What's still open comes first, so the next conversation starts in the right place. When the idea is ready to build, he sends a web link to people without GrillIt, and exports it as one Markdown file for a coding agent, with what's decided and what's still open kept apart.</p>
           <img class="inline-shot" width="390" height="844" src="assets/screens/03-card.webp" alt="A version 2 grill card with the open ownership question first and answers raised by Jonas and Priya." loading="lazy"></li>
       </ol>
     </div>
@@ -440,7 +440,7 @@ footer .links{display:flex;flex-wrap:wrap;gap:22px}
     <img src="assets/cards/15-tldr.webp" width="360" height="840" alt="The idea at a glance: a TL;DR with key numbers, a four-step flow and what is still open." loading="lazy">
     <img src="assets/cards/16-ask.webp" width="360" height="840" alt="Ask instead of reading: a question about an idea and the answer from AI." loading="lazy">
     <img src="assets/cards/17-further.webp" width="360" height="840" alt="Grill further, your way: eight things to focus on and the author's own instructions." loading="lazy">
-    <img src="assets/cards/18-export.webp" width="360" height="840" alt="Ready for a coding agent: an idea exported as one Markdown file." loading="lazy">
+    <img src="assets/cards/18-export.webp" width="360" height="840" alt="Share it, or build it: a web link anyone can read, and one Markdown file for a coding agent." loading="lazy">
   </div>
 </section>
 
@@ -481,7 +481,7 @@ worker/deploy.sh      # nine steps, safe to run again</div>
   <div class="wrap">
     <h2>Yours, and your team's</h2>
     <ul>
-      <li><b>Grills stay on your iPhone</b><span>Your team's server only receives what you post: ideas with their icons and TL;DRs, grilled answers, cards, comments and votes. Spoken answers go through Apple's dictation, which Apple may process; GrillIt gets only the text, never audio.</span></li>
+      <li><b>Grills stay on your iPhone</b><span>Your team's server only receives what you post: ideas with their icons and TL;DRs, grilled answers, cards, comments and votes. Nobody outside the channel can read an idea unless you, or an owner, make a web link for it. Spoken answers go through Apple's dictation, which Apple may process; GrillIt gets only the text, never audio.</span></li>
       <li><b>Your key, your provider</b><span>The AI key lives in the iOS Keychain and goes only to Claude or OpenAI. You see every token it uses. Questions you ask AI go only to it, never to your team.</span></li>
       <li><b>No accounts</b><span>Your identity is a secret made on your iPhone. The server keeps only its hash, and invite links work once.</span></li>
       <li><b>Your team's own server</b><span>It runs on your team's Cloudflare account, so your ideas stay where your team decides.</span></li>

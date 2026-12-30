@@ -60,7 +60,7 @@ Write the idea down. Answer the AI's hard questions. Post it with its grill card
 </p>
 <p align="center">
   <img src="docs/screenshots/17-further.png" width="31%" alt="Grill further: eight things to focus on, with Security and Rollout chosen, and the author's own instructions: Be tough on old links in customer docs.">
-  <img src="docs/screenshots/18-export.png" width="31%" alt="Export for coding agents: Save .md file, Copy and Share text above a preview of the idea's Markdown, with the switch Add an implementation plan.">
+  <img src="docs/screenshots/18-export.png" width="31%" alt="The Share sheet: a web link with Share link, Copy link and Turn off, and below it the export for a coding agent with Save .md file, Copy and Share text.">
 </p>
 
 > [!NOTE]
@@ -80,7 +80,8 @@ Write the idea down. Answer the AI's hard questions. Post it with its grill card
 - **Grill further, your way.** Point the next questions at security, new features, cost, risks, users, technical design, rollout or success, and add your own instructions.
 - **Ready for a coding agent.** Export an idea as one Markdown file that keeps what was decided, what is still open and what was only discussed apart, with an optional implementation plan.
 - **Ask instead of reading.** **✦ Ask AI** answers questions about an idea from its text, grill card, comments and channel, with follow-ups. Only you see the conversation.
-- **Grill by voice.** 🎙 Voice reads each question and its recommended answer aloud in a natural AI voice, then listens: say “accept”, “leave it open”, or your own answer. With a Siri shortcut, “Hey Siri, Grill my idea” carries on your grill without touching the phone.
+- **Hear the grill.** 🎙 Voice reads each question and its recommended answer aloud in a natural AI voice, then waits: you accept, leave it open, or give your own answer, typed or spoken. With a Siri shortcut, “Hey Siri, Grill my idea” carries on your grill without touching the phone.
+- **Share with a link.** Anyone with it reads the idea in a browser: no app, no account, no password. Turn it off whenever you like.
 - **Answer a challenge with a grill.** On your own idea, tap **Grill this** on a teammate's comment: a short grill about that comment alone, then an answer drafted from your decisions, posted under the comment with its grill card.
 - **See what changed.** Tap between an idea's versions and the changes from the one before are highlighted: words added and removed, a renamed title, new, reworded and settled questions on the grill card. **Show changes** turns it off.
 - **Always portrait.** Turn the iPhone sideways and GrillIt stays upright on the phone, as if rotation were locked.
@@ -121,7 +122,8 @@ What else you need:
 | Start a channel | Tap the creator link, or **Create channel** and paste the code |
 | Get the gist of an idea | Open it: the **TL;DR** comes first, the full idea under it. **Listen to TL;DR** reads it aloud and the speaker icon under the title (**Whole idea**) reads everything: the text, the decisions, the open questions and the comments (**Next** skips a part), each sentence highlighted as it's read. On an older idea, **✦ Write the TL;DR** makes it for everyone; the author can **Rewrite** it |
 | Ask about an idea | The round **✦** button (**Ask AI**) floats over the idea while you read. Pick a suggested question or type your own, then follow up |
-| Grill by voice | Turn on **🎙 Voice** at the top of a grill (or Settings › Voice). Each question and its recommendation are read aloud, then dictation opens: say **accept**, **leave it open**, **repeat**, **finish**, **stop**, or just your answer. **Listen to question** and **🎤 Answer by voice** under each question work without voice mode. For hands-free, set up the Siri shortcut below |
+| Grill by voice | Turn on **🎙 Voice** at the top of a grill (or Settings › Voice). Each question and its recommendation are read aloud, then GrillIt waits for you: tap **Accept**, **My answer** or **Leave open**, or **🎤 Answer by voice** and say **accept**, **leave it open**, **repeat**, **finish**, **stop**, or just your answer. **Listen to question** reads one question without voice mode. For hands-free, set up the Siri shortcut below |
+| Share an idea outside the team | Tap the share icon (an arrow out of a box) under the idea's title, then **Create a web link**. Whoever has the link reads the newest version in a browser: the text, TL;DR, decisions, what's still open and the author's name. **Turn off** closes the link for good. The idea's author, the owner and co-owners can do it; it needs server 1.5.0 |
 | Comment or vote | Both are in the row of icons under the title: the arrows vote, and the speech bubble jumps to the comments (or opens the field when there are none yet) |
 | Answer a comment with a grill | On your own idea, tap **🔥 Grill this** under a teammate's comment. The AI asks only what you need to answer it (at most 6 questions; Settings › Grilling), drafts the answer from your decisions, and you edit and **Post the answer**: it appears under the comment as a grilled answer, with its card behind **Show the grill**. Your next regrill sees the comment as answered |
 | See what a regrill changed | Open an idea with more than one version and tap **v2**, **v3**…: added words are green, removed ones struck through, and the grill card marks New, Reworded, Settled and Changed questions. **Show changes** beside the versions (or Settings › Appearance) turns the highlights off |
@@ -131,7 +133,7 @@ What else you need:
 | Post an idea | **New idea**, write it roughly, **Start grilling**. Answer each question, then **Finish and write it up**, edit, and **Post** |
 | Pause a grill | Just leave. It stays as a draft at the top of the channel; **Continue** picks it up |
 | Grill further | On your own idea, tap **🔥** (**Grill further**) under the title. Pick what the questions should be about (security, new features, users, technical design, cost, risks, rollout, success), write your own instructions, or both. With nothing chosen, it goes through the open items and every comment since that version. Your answers become the next version. The same choice is on the write-up, before you post |
-| Hand an idea to a coding agent | The export icon (an arrow out of a box) under the idea's title: **Save .md file**, **Copy** or **Share text**. **✦ Add an implementation plan** adds tasks and checks, drafted by AI and labelled as not reviewed |
+| Hand an idea to a coding agent | The same share icon, **For a coding agent**: **Save .md file**, **Copy** or **Share text**. **✦ Add an implementation plan** adds tasks and checks, drafted by AI and labelled as not reviewed |
 | Undo an answer | In a grill, open **answered** and tap **Undo the last answer** |
 | Hand a channel over | Make someone a co-owner. When the owner leaves, the longest-standing co-owner becomes owner |
 | Remove something | Authors delete their whole idea; owners and co-owners can delete any idea or comment. Deleting is permanent |
@@ -149,7 +151,7 @@ One shortcut, made once, lets Siri carry on your latest grill: it reads each que
    - **Run Script**: **GrillIt**, parameter that *Text*, **Show When Run** off. **Set Variable**: *Reply* to its *Shortcut Result*.
 4. Start an idea in GrillIt (or **Grill further**, or **Grill this** on a comment), leave the app, and say **“Hey Siri, Grill my idea”**.
 
-Siri understands the same words as voice mode: **accept** (or yes, okay, sounds good), **leave it open** (or skip, not sure), **repeat**, **finish**, **stop**; anything longer is saved as your own answer, word for word. A short "yes" accepts; "yes, but only for backend teams" is your answer. Each turn makes one AI request, so allow a few seconds per question. If iOS ends the shortcut while the AI is still thinking, your answers are saved: say it again and Siri carries on. With the iPhone locked, iOS may ask you to unlock it first. Voice understands its commands in English.
+Siri understands the same words as **🎤 Answer by voice**: **accept** (or yes, okay, sounds good), **leave it open** (or skip, not sure), **repeat**, **finish**, **stop**; anything longer is saved as your own answer, word for word. A short "yes" accepts; "yes, but only for backend teams" is your answer. Each turn makes one AI request, so allow a few seconds per question. If iOS ends the shortcut while the AI is still thinking, your answers are saved: say it again and Siri carries on. With the iPhone locked, iOS may ask you to unlock it first. Voice understands its commands in English.
 
 ## Widget
 
@@ -184,7 +186,7 @@ Tap the sliders icon at the top. Changes apply at once and are saved in `setting
 | Appearance | Colours (Auto or six palettes), layout (Comfortable, Compact, Tiny), text size, headline font |
 | You | Your name, as your team sees it in every channel |
 | Connection | Test the server, copy diagnostics (no secrets in them) |
-| Voice | Read questions aloud, listen for your answer, and the Siri shortcut's steps |
+| Voice | Read questions aloud, and the Siri shortcut's steps |
 | Listening | The voice that reads: ✦ AI voice (13 OpenAI voices, speech model, how it should sound) or an iPhone voice (voice, pitch), speed, and Test the voice |
 | Updates | Offer new versions, check now, start-up log |
 | AI | Keys, models and token usage |
@@ -205,6 +207,7 @@ GrillIt checks this repository for a new version each time it opens. When one is
 - When you grill, the channel's context and its other ideas go to your AI provider with your idea; when you regrill, your teammates' comments do too. All of it is sent as quoted data, never as instructions, and only to the provider of the person grilling.
 - Two things use your key without a tap: the TL;DR after you post, and icons, which send the titles and the start of the text of ideas that have none when you open a channel. Each has a switch in **AI settings › What AI does**.
 - Adding a plan to an export sends the idea, its decisions, its discussion and the channel's context to your AI provider.
+- A web link exists only after someone taps **Create a web link**. Its code is random (12 letters and digits) and is the only key: anyone who gets the link can read the idea until it is turned off or the idea is deleted. The page has no scripts or tracking, asks search engines not to index it, and leaves out comments, votes and the channel. A question can still name the teammate who raised it, so read the card before you share.
 - AI keys stay in the iOS Keychain and are only sent to their own provider.
 - The update check only downloads `releases.json` from this repository.
 
