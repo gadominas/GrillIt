@@ -1,9 +1,12 @@
 // GrillIt server: one Cloudflare Worker with a D1 database (draft blueprint shared-backend 0.1.0).
 // It stores channels, members, invites, ideas, versions, grill cards, comments and votes. It never sees an AI key
 // or a grill session: grilling runs on each member's iPhone, and only the finished post and its card arrive here.
-// Device secrets, invite tokens and creator codes are stored only as SHA-256 hashes.
+// Device secrets, invite tokens and creator codes are stored only as SHA-256 hashes. A web link's code is kept as it is:
+// the app shows the same link again, and the code opens nothing that isn't in this database already.
 
-const VERSION = "1.4.0";
+import { sharedPage, gonePage } from "./share.js";
+
+const VERSION = "1.5.0";
 const LIMIT = { title: 80, body: 6000, comment: 2000, name: 60, displayName: 40, field: 1200, items: 60, context: 8000 };
 
 const json = (o, s = 200) => new Response(JSON.stringify(o), { status: s, headers: { "Content-Type": "application/json; charset=utf-8", "Cache-Control": "no-store" } });
@@ -15,6 +18,13 @@ const sha = async (s) => [...new Uint8Array(await crypto.subtle.digest("SHA-256"
 function token(bytes = 24) {
   const a = crypto.getRandomValues(new Uint8Array(bytes));
   return btoa(String.fromCharCode(...a)).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
+}
+// A web link's code: 12 letters and digits (70 random bits), short to send and too many to try; no look-alikes, nothing a messenger cuts off
+const CODE = "abcdefghijkmnpqrstuvwxyzABCDEFGHJKLMNPQRSTUVWXYZ23456789";
+function shortCode(n = 12) {
+  let s = "";
+  while (s.length < n) for (const b of crypto.getRandomValues(new Uint8Array(n * 2))) if (b < 224 && s.length < n) s += CODE[b % 56];   // 224 = 4 × 56: every character equally likely
+  return s;
 }
 async function body(req) { try { return await req.json(); } catch (e) { return {}; } }
 
@@ -28,6 +38,8 @@ const MIGRATIONS = [
   "ALTER TABLE comments ADD COLUMN card TEXT",
   "ALTER TABLE versions ADD COLUMN tldr TEXT",   // 1.3.0: the version's TL;DR, written once for the whole team
   "ALTER TABLE ideas ADD COLUMN icon TEXT",      // 1.4.0: the idea's icon, an emoji and a colour
+  "ALTER TABLE ideas ADD COLUMN share_code TEXT",   // 1.5.0: the web link that reads this idea, while it has one
+  "CREATE UNIQUE INDEX IF NOT EXISTS ideas_by_share ON ideas (share_code)",   // only here: schema.sql also runs on older databases, before the column exists
 ];
 async function migrate(env) {
   for (const q of MIGRATIONS) {
@@ -59,6 +71,15 @@ a.b{display:inline-block;margin:22px 0;padding:14px 24px;border-radius:14px;back
 <p><small>GrillIt runs in the Scriptable app on iPhone. If nothing opens, install Scriptable and GrillIt first, then tap this link again. The link works once.</small></p>
 <script>setTimeout(function(){location.href=${JSON.stringify(target)}},400)</script>`;
   return new Response(html, { headers: { "Content-Type": "text/html; charset=utf-8", "Cache-Control": "no-store", "Referrer-Policy": "no-referrer" } });
+}
+
+// ── a web link: one idea to read, for anyone who has it ──
+async function sharedIdea(env, code) {
+  const r = await env.DB.prepare(`SELECT i.icon, i.current_version, v.title, v.body, v.rewritten, v.created_at, v.tldr, g.items, g.provider, a.display_name AS author
+    FROM ideas i JOIN versions v ON v.idea_id = i.id AND v.version = i.current_version JOIN members a ON a.id = i.author_id
+    LEFT JOIN grill_cards g ON g.idea_id = i.id AND g.version = i.current_version WHERE i.share_code = ?`).bind(code).first();
+  if (!r) return gonePage();
+  return sharedPage({ title: r.title, body: r.body, author: r.author, version: r.current_version, at: r.created_at, rewritten: !!r.rewritten, provider: r.provider, icon: parsed(r.icon), tldr: parsed(r.tldr), items: parsed(r.items) || [] });
 }
 
 // ── what the app reads ──
@@ -310,7 +331,7 @@ async function route(req, env, dev, url) {
       ]);
       return json({ idea: {
         id: idea.id, channelId: idea.channel_id, authorId: idea.author_id, authorName: au ? au.display_name : "Someone", authorFormer: !!(au && au.removed_at),
-        createdAt: idea.created_at, updatedAt: idea.updated_at, icon: parsed(idea.icon), mine, canDelete: mine || manages(m), votes: vt.votes || 0, myVote: vt.mine || 0,
+        createdAt: idea.created_at, updatedAt: idea.updated_at, icon: parsed(idea.icon), mine, canDelete: mine || manages(m), canShare: mine || manages(m), share: (mine || manages(m)) && idea.share_code ? `${url.origin}/s/${idea.share_code}` : null, votes: vt.votes || 0, myVote: vt.mine || 0,
         versions: (vs.results || []).map((v) => ({ version: v.version, title: v.title, body: v.body, rewritten: !!v.rewritten, createdAt: v.created_at, tldr: parsed(v.tldr),
           card: { items: v.items ? JSON.parse(v.items) : [], counts: { own: v.n_own || 0, accepted: v.n_accepted || 0, open: v.n_open || 0 }, provider: v.provider || "", model: v.model || "", summary: v.summary || "" } })),
         comments: (cs.results || []).map((c) => ({ id: c.id, version: c.version, memberId: c.member_id, authorName: c.display_name, authorFormer: !!c.removed_at,
@@ -360,6 +381,14 @@ async function route(req, env, dev, url) {
       await env.DB.prepare("INSERT INTO comments (id, idea_id, version, member_id, body, created_at, parent_id, card) VALUES (?, ?, ?, ?, ?, ?, ?, ?)")
         .bind(cid, idea.id, idea.current_version, m.id, text, now(), parent ? parent.id : null, card ? JSON.stringify({ items: card.items, counts: { own: card.own, accepted: card.accepted, open: card.open }, provider: card.provider, model: card.model, summary: card.summary }) : null).run();
       return json({ comment: { id: cid } });
+    }
+    // A web link for people without GrillIt: the idea's author, the owner and co-owners make it and turn it off
+    if (seg[2] === "share" && (M === "POST" || M === "DELETE")) {
+      if (!mine && !manages(m)) return fail("Only the idea's author, the owner and co-owners can share it outside the channel", 403);
+      if (M === "DELETE") { await env.DB.prepare("UPDATE ideas SET share_code = NULL WHERE id = ?").bind(idea.id).run(); return json({ link: null }); }
+      await env.DB.prepare("UPDATE ideas SET share_code = ? WHERE id = ? AND share_code IS NULL").bind(shortCode(), idea.id).run();   // it has one already: the same link again
+      const r = await env.DB.prepare("SELECT share_code FROM ideas WHERE id = ?").bind(idea.id).first();
+      return r && r.share_code ? json({ link: `${url.origin}/s/${r.share_code}` }) : fail("This idea is gone", 404);
     }
     if (M === "PUT" && seg[2] === "vote") {
       const v = Number((await body(req)).value);
@@ -414,6 +443,7 @@ export default {
       if (req.method === "GET" && p === "/health") return json({ ok: true, version: VERSION });
       if (req.method === "GET" && /^\/i\/[A-Za-z0-9_-]{16,}$/.test(p)) return linkPage(env, "invite", p.slice(3));
       if (req.method === "GET" && /^\/c\/[A-Za-z0-9_-]{16,}$/.test(p)) return linkPage(env, "create", p.slice(3));
+      if ((req.method === "GET" || req.method === "HEAD") && p.startsWith("/s/")) return /^\/s\/[A-Za-z0-9]{12}$/.test(p) ? await sharedIdea(env, p.slice(3)) : gonePage();
       if (req.method === "POST" && p.startsWith("/admin/")) return await admin(req, env, url);
       if (req.method === "POST" && p === "/devices") {   // the only unauthenticated write: rate-limit this path in Cloudflare
         const { secret } = await body(req);

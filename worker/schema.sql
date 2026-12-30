@@ -47,7 +47,8 @@ CREATE TABLE IF NOT EXISTS ideas (
   created_at INTEGER NOT NULL,
   updated_at INTEGER NOT NULL,    -- the latest version's time: what counts as new
   current_version INTEGER NOT NULL,
-  icon TEXT                       -- the idea's icon, as JSON: an emoji and a colour (server 1.4.0)
+  icon TEXT,                      -- the idea's icon, as JSON: an emoji and a colour (server 1.4.0)
+  share_code TEXT                 -- the code of its web link, while it has one (server 1.5.0; the Worker adds its index)
 );
 CREATE TABLE IF NOT EXISTS versions (
   idea_id TEXT NOT NULL REFERENCES ideas(id) ON DELETE CASCADE,

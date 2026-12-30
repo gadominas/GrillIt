@@ -1,6 +1,6 @@
 # GrillIt server
 
-One Cloudflare Worker with a D1 database. It stores channels, members, invites, ideas, versions, grill cards, comments and votes. It never sees an AI key or a grill session: grilling runs on each member's iPhone. Device secrets, invite tokens and creator codes are stored only as SHA-256 hashes. The free Workers and D1 plans cover a team many times over.
+One Cloudflare Worker with a D1 database. It stores channels, members, invites, ideas, versions, grill cards, comments and votes. It never sees an AI key or a grill session: grilling runs on each member's iPhone. Device secrets, invite tokens and creator codes are stored only as SHA-256 hashes; a web link's code is stored as it is, so the app can show the link again. The free Workers and D1 plans cover a team many times over.
 
 ## Deploy (once, about 10 minutes)
 
@@ -43,22 +43,23 @@ curl -s -X POST https://grillit.<your-subdomain>.workers.dev/admin/creator-codes
 ## Test
 
 ```sh
-node test/run.mjs     # Node 22+: the Worker against a real SQLite database, 39 checks
+node test/run.mjs     # Node 22+: the Worker against a real SQLite database, 91 checks
 ```
 
 ## Updating
 
-Re-run `./deploy.sh` (or `npx wrangler deploy` from `worker/`). Schema changes apply themselves on the first request (1.1.0 adds `channels.context`, 1.2.0 adds `comments.parent_id` and `comments.card`), so there's nothing to run by hand. 1.4.0 adds `ideas.icon`, so icons are shared (with an older server they stay on the iPhone that picked them). 1.3.0 adds `versions.tldr`, so a TL;DR is shared with the team; with an older server GrillIt keeps it on the iPhone that wrote it. GrillIt 1.5.0's Grill this on a comment needs server 1.2.0; with an older one the app says so before any AI call.
+Re-run `./deploy.sh` (or `npx wrangler deploy` from `worker/`). Schema changes apply themselves on the first request (1.1.0 adds `channels.context`, 1.2.0 adds `comments.parent_id` and `comments.card`), so there's nothing to run by hand. 1.5.0 adds `ideas.share_code`, for web links; with an older server the app says it needs an update. 1.4.0 adds `ideas.icon`, so icons are shared (with an older server they stay on the iPhone that picked them). 1.3.0 adds `versions.tldr`, so a TL;DR is shared with the team; with an older server GrillIt keeps it on the iPhone that wrote it. GrillIt 1.5.0's Grill this on a comment needs server 1.2.0; with an older one the app says so before any AI call.
 
 ## API
 
-Every request but `/health`, `/devices`, `/i/…`, `/c/…` and `/admin/…` carries `Authorization: Bearer <device secret>`.
+Every request but `/health`, `/devices`, `/i/…`, `/c/…`, `/s/…` and `/admin/…` carries `Authorization: Bearer <device secret>`.
 
 | Method and path | Who | Does |
 | --- | --- | --- |
 | `GET /health` | anyone | `{ ok, version }` |
 | `POST /devices` | anyone | Registers an install from its new secret; stores the hash |
 | `GET /i/<token>`, `GET /c/<code>` | anyone | A page that opens GrillIt with the invite or creator code |
+| `GET /s/<code>` | anyone with the link | One idea to read in a browser, newest version: text, TL;DR, decisions, open questions, the author's name. No scripts, not cached, not indexed; 404 once turned off |
 | `GET /me/channels` | device | My channels with role, counts and the 20 most recent ideas (feeds the widget) |
 | `PATCH /me` | device | My display name, in every channel |
 | `POST /channels` | holder of a creator code | Creates a channel; the caller is owner |
@@ -76,6 +77,7 @@ Every request but `/health`, `/devices`, `/i/…`, `/c/…` and `/admin/…` car
 | `POST /ideas/:id/comments` | member | `{ body }`; a reply adds `parentId` (a comment on this idea; replies don't nest); a grilled answer also adds `card`, only from the idea's author. Deleting a comment deletes its replies |
 | `PUT /ideas/:id/tldr` | member | `{ version, tldr: { gist, numbers, flow, points, provider, model } }`: the version's TL;DR for everyone. Any member writes the first; only the idea's author replaces it (409 otherwise) |
 | `PUT /channels/:id/icons` | member | `{ icons: { <idea id>: { e: emoji, c: colour } }, replace }`: sets icons on ideas that have none; with `replace`, also on the caller's own ideas. Answers with the ones it set |
+| `POST /ideas/:id/share`, `DELETE …` | author, owner, co-owner | Makes the idea's web link (`{ link }`; the same one while it exists), or turns it off for good |
 | `PUT /ideas/:id/vote` | member | `{ value: 1, -1 or 0 }` |
 | `DELETE /ideas/:id` | author, owner, co-owner | Hard delete: every version, card, comment and vote |
 | `DELETE /comments/:id` | its author, owner, co-owner | Hard delete |
