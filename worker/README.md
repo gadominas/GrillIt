@@ -31,6 +31,13 @@ Put the Worker's address in GrillIt › Settings › Connection › Server, or s
 Only someone with a creator code can create a channel. Issue one per person who should host a channel:
 
 ```sh
+worker/creator-code.sh "Bohdan, platform team"     # prints the link and copies it; it works once
+worker/creator-code.sh revoke <code or link>       # before it is used
+```
+
+The script reads the server address and `ADMIN_TOKEN` from `worker/.dev.vars`, which `deploy.sh` writes. The person opens the link on their iPhone, or copies it and taps **Create channel** in GrillIt. By hand:
+
+```sh
 curl -s -X POST https://grillit.<your-subdomain>.workers.dev/admin/creator-codes \
   -H "Authorization: Bearer $ADMIN_TOKEN" -H "Content-Type: application/json" \
   -d '{"note": "Bohdan, platform team"}'
