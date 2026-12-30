@@ -15,6 +15,7 @@ const CSS = `:root{color-scheme:light dark;--paper:#F5F6F8;--sheet:#fff;--ink:#0
 main{max-width:680px;margin:0 auto;padding:36px 20px 56px}
 header{display:flex;gap:16px;align-items:center}.ic{flex:none;width:60px;height:60px;border-radius:17px;display:grid;place-items:center;font-size:32px;line-height:1}
 h1{margin:0;font-size:clamp(25px,6vw,34px);line-height:1.18;letter-spacing:-.02em;text-wrap:balance}.by{margin:12px 0 26px;color:var(--mut);font-size:15px}
+.st{display:inline-block;margin-right:6px;padding:2px 10px;border-radius:12px;border:1px solid var(--rule);font-size:13px;color:var(--ink2)}.st.wip{background:var(--awash);border-color:transparent;color:var(--amber)}.st.done{background:#15803D;border-color:transparent;color:#fff}
 h2{margin:38px 0 10px;font-size:20px;letter-spacing:-.01em}p{margin:0 0 14px}ul{margin:0 0 14px;padding-left:1.2em}li{margin:4px 0}
 .tl{background:var(--sheet);border:1px solid var(--rule);border-radius:20px;padding:20px}.tl h2{margin:0 0 8px;font-size:15px;color:var(--sig)}.gist{font-size:20px;line-height:1.42;font-weight:650;margin:0}
 .nums{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:10px;margin-top:16px}.nums div{background:var(--wash);border-radius:14px;padding:11px 14px;font-size:14px;line-height:1.35;color:var(--ink2)}.nums b{display:block;font-size:21px;color:var(--ink)}
@@ -35,13 +36,14 @@ const text = (t) => String(t || "").split(/\n{2,}/).filter((b) => b.trim()).map(
   return l.every((x) => /^\s*[-•]\s+/.test(x)) ? `<ul>${l.map((x) => `<li>${esc(x.replace(/^\s*[-•]\s+/, ""))}</li>`).join("")}</ul>` : `<p>${l.map(esc).join("<br>")}</p>`;
 }).join("\n");
 
-export function sharedPage({ title, body, author, version, at, rewritten, provider, icon, tldr, items }) {
+const STATUS = { raw: "Raw idea", wip: "Work in progress", done: "✓ Done", cancelled: "✕ Cancelled" };
+export function sharedPage({ status, title, body, author, version, at, rewritten, provider, icon, tldr, items }) {
   const [c1, c2] = TILE[(icon || {}).c] || TILE.slate, t = tldr && tldr.gist ? tldr : null;
   const done = items.filter((x) => x.src !== "open"), open = items.filter((x) => x.src === "open"), flow = t ? t.flow || [] : [], points = t ? t.points || [] : [], numbers = t ? t.numbers || [] : [];
   const day = new Date(at).toLocaleDateString("en-GB", { day: "numeric", month: "long", year: "numeric", timeZone: "UTC" });
   const head = `<meta property="og:type" content="article"><meta property="og:title" content="${esc(title)}">${t ? `<meta property="og:description" content="${esc(t.gist)}">` : ""}`;
   return page(title, head, `<header><span class="ic" style="background:linear-gradient(145deg,${c1},${c2})" aria-hidden="true">${esc((icon || {}).e || "💡")}</span><h1>${esc(title)}</h1></header>
-<p class="by">${esc(author)} · version ${version} · ${day}</p>
+<p class="by">${STATUS[status] ? `<b class="st ${status}">${STATUS[status]}</b> ` : ""}${esc(author)} · version ${version} · ${day}</p>
 ${t ? `<section class="tl"><h2>TL;DR</h2><p class="gist">${esc(t.gist)}</p>
 ${numbers.length ? `<div class="nums">${numbers.map((x) => `<div><b>${esc(x.value)}</b>${esc(x.label)}</div>`).join("")}</div>` : ""}
 ${flow.length > 1 ? `<ol class="flow">${flow.map((x) => `<li><span aria-hidden="true">${esc(x.icon)}</span>${esc(x.text)}</li>`).join("")}</ol>` : ""}

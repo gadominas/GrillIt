@@ -6,7 +6,7 @@
 
 import { sharedPage, gonePage } from "./share.js";
 
-const VERSION = "1.5.0";
+const VERSION = "1.6.0";
 const LIMIT = { title: 80, body: 6000, comment: 2000, name: 60, displayName: 40, field: 1200, items: 60, context: 8000 };
 
 const json = (o, s = 200) => new Response(JSON.stringify(o), { status: s, headers: { "Content-Type": "application/json; charset=utf-8", "Cache-Control": "no-store" } });
@@ -40,6 +40,7 @@ const MIGRATIONS = [
   "ALTER TABLE ideas ADD COLUMN icon TEXT",      // 1.4.0: the idea's icon, an emoji and a colour
   "ALTER TABLE ideas ADD COLUMN share_code TEXT",   // 1.5.0: the web link that reads this idea, while it has one
   "CREATE UNIQUE INDEX IF NOT EXISTS ideas_by_share ON ideas (share_code)",   // only here: schema.sql also runs on older databases, before the column exists
+  "ALTER TABLE ideas ADD COLUMN status TEXT",   // 1.6.0: done or cancelled; empty means the version says it (raw, then wip)
 ];
 async function migrate(env) {
   for (const q of MIGRATIONS) {
@@ -73,13 +74,16 @@ a.b{display:inline-block;margin:22px 0;padding:14px 24px;border-radius:14px;back
   return new Response(html, { headers: { "Content-Type": "text/html; charset=utf-8", "Cache-Control": "no-store", "Referrer-Policy": "no-referrer" } });
 }
 
+// Where an idea stands: raw at version 1, wip from version 2, unless someone marked it done or cancelled
+const statusOf = (r) => r.status || (r.current_version > 1 ? "wip" : "raw");
+
 // ── a web link: one idea to read, for anyone who has it ──
 async function sharedIdea(env, code) {
-  const r = await env.DB.prepare(`SELECT i.icon, i.current_version, v.title, v.body, v.rewritten, v.created_at, v.tldr, g.items, g.provider, a.display_name AS author
+  const r = await env.DB.prepare(`SELECT i.icon, i.status, i.current_version, v.title, v.body, v.rewritten, v.created_at, v.tldr, g.items, g.provider, a.display_name AS author
     FROM ideas i JOIN versions v ON v.idea_id = i.id AND v.version = i.current_version JOIN members a ON a.id = i.author_id
     LEFT JOIN grill_cards g ON g.idea_id = i.id AND g.version = i.current_version WHERE i.share_code = ?`).bind(code).first();
   if (!r) return gonePage();
-  return sharedPage({ title: r.title, body: r.body, author: r.author, version: r.current_version, at: r.created_at, rewritten: !!r.rewritten, provider: r.provider, icon: parsed(r.icon), tldr: parsed(r.tldr), items: parsed(r.items) || [] });
+  return sharedPage({ status: statusOf(r), title: r.title, body: r.body, author: r.author, version: r.current_version, at: r.created_at, rewritten: !!r.rewritten, provider: r.provider, icon: parsed(r.icon), tldr: parsed(r.tldr), items: parsed(r.items) || [] });
 }
 
 // ── what the app reads ──
@@ -211,7 +215,7 @@ async function route(req, env, dev, url) {
       const limit = Math.min(100, Math.max(0, parseInt(url.searchParams.get("limit") || "40", 10) || 0));
       const chars = Math.min(2000, Math.max(100, parseInt(url.searchParams.get("chars") || "500", 10) || 500));
       const exclude = url.searchParams.get("exclude") || "";
-      const rows = limit ? ((await env.DB.prepare(`SELECT i.id, i.updated_at, i.current_version, v.title, v.body, a.display_name AS author, g.items
+      const rows = limit ? ((await env.DB.prepare(`SELECT i.id, i.updated_at, i.current_version, i.status, v.title, v.body, a.display_name AS author, g.items
           FROM ideas i JOIN versions v ON v.idea_id = i.id AND v.version = i.current_version JOIN members a ON a.id = i.author_id
           LEFT JOIN grill_cards g ON g.idea_id = i.id AND g.version = i.current_version
           WHERE i.channel_id = ?1 AND i.id != ?2 ORDER BY i.updated_at DESC LIMIT ?3`).bind(chId, exclude, limit).all()).results || []) : [];
@@ -222,7 +226,7 @@ async function route(req, env, dev, url) {
         ideas: rows.map((r) => {
           let items = []; try { items = JSON.parse(r.items || "[]"); } catch (e) {}
           const body = String(r.body || "");
-          return { id: r.id, title: r.title, author: r.author, version: r.current_version, updatedAt: r.updated_at,
+          return { id: r.id, title: r.title, author: r.author, version: r.current_version, status: statusOf(r), updatedAt: r.updated_at,
             body: body.length > chars ? body.slice(0, chars - 1).trimEnd() + "…" : body,
             settled: items.filter((x) => x.src !== "open").slice(0, 8).map((x) => ({ q: clip(x.q, 200), a: clip(x.a, 240) })),
             open: items.filter((x) => x.src === "open").slice(0, 6).map((x) => clip(x.q, 200)) };
@@ -231,7 +235,7 @@ async function route(req, env, dev, url) {
     }
     if (M === "GET" && seg[2] === "ideas") {
       const limit = Math.min(200, Math.max(1, parseInt(url.searchParams.get("limit") || "50", 10) || 50));
-      const rows = (await env.DB.prepare(`SELECT i.id, i.author_id, i.created_at, i.updated_at, i.current_version, i.icon, v.title, a.display_name AS author, a.removed_at AS a_removed,
+      const rows = (await env.DB.prepare(`SELECT i.id, i.author_id, i.created_at, i.updated_at, i.current_version, i.icon, i.status, v.title, a.display_name AS author, a.removed_at AS a_removed,
           g.n_own, g.n_accepted, g.n_open,
           (SELECT COALESCE(SUM(value), 0) FROM votes WHERE idea_id = i.id) AS votes,
           (SELECT value FROM votes WHERE idea_id = i.id AND member_id = ?2) AS my_vote,
@@ -241,7 +245,7 @@ async function route(req, env, dev, url) {
         WHERE i.channel_id = ?1 ORDER BY i.updated_at DESC LIMIT ?3`).bind(chId, m.id, limit).all()).results || [];
       return json({
         channel: await channelSummary(env, ch, m),
-        ideas: rows.map((r) => ({ id: r.id, title: r.title, icon: parsed(r.icon), version: r.current_version, authorId: r.author_id, authorName: r.author, authorFormer: !!r.a_removed,
+        ideas: rows.map((r) => ({ id: r.id, title: r.title, icon: parsed(r.icon), status: r.status || null, version: r.current_version, authorId: r.author_id, authorName: r.author, authorFormer: !!r.a_removed,
           mine: r.author_id === m.id, createdAt: r.created_at, updatedAt: r.updated_at, counts: { own: r.n_own || 0, accepted: r.n_accepted || 0, open: r.n_open || 0 },
           votes: r.votes || 0, myVote: r.my_vote || 0, comments: r.comments || 0 })),
       });
@@ -331,7 +335,7 @@ async function route(req, env, dev, url) {
       ]);
       return json({ idea: {
         id: idea.id, channelId: idea.channel_id, authorId: idea.author_id, authorName: au ? au.display_name : "Someone", authorFormer: !!(au && au.removed_at),
-        createdAt: idea.created_at, updatedAt: idea.updated_at, icon: parsed(idea.icon), mine, canDelete: mine || manages(m), canShare: mine || manages(m), share: (mine || manages(m)) && idea.share_code ? `${url.origin}/s/${idea.share_code}` : null, votes: vt.votes || 0, myVote: vt.mine || 0,
+        createdAt: idea.created_at, updatedAt: idea.updated_at, icon: parsed(idea.icon), status: idea.status || null, mine, canDelete: mine || manages(m), canShare: mine || manages(m), share: (mine || manages(m)) && idea.share_code ? `${url.origin}/s/${idea.share_code}` : null, votes: vt.votes || 0, myVote: vt.mine || 0,
         versions: (vs.results || []).map((v) => ({ version: v.version, title: v.title, body: v.body, rewritten: !!v.rewritten, createdAt: v.created_at, tldr: parsed(v.tldr),
           card: { items: v.items ? JSON.parse(v.items) : [], counts: { own: v.n_own || 0, accepted: v.n_accepted || 0, open: v.n_open || 0 }, provider: v.provider || "", model: v.model || "", summary: v.summary || "" } })),
         comments: (cs.results || []).map((c) => ({ id: c.id, version: c.version, memberId: c.member_id, authorName: c.display_name, authorFormer: !!c.removed_at,
@@ -345,7 +349,7 @@ async function route(req, env, dev, url) {
       if (!clip(b.title, LIMIT.title) || !clip(b.body, LIMIT.body)) return fail("A post needs a title and some text");
       if (!card.items.length) return fail("Every version is grilled: the grill card is missing");
       const v = idea.current_version + 1;
-      const r = await env.DB.prepare("UPDATE ideas SET current_version = ?, updated_at = ? WHERE id = ? AND current_version = ?").bind(v, now(), idea.id, idea.current_version).run();
+      const r = await env.DB.prepare("UPDATE ideas SET current_version = ?, updated_at = ?, status = NULL WHERE id = ? AND current_version = ?").bind(v, now(), idea.id, idea.current_version).run();
       if (!r.meta || r.meta.changes !== 1) return fail("Another version was just posted. Refresh and regrill again.", 409);
       await env.DB.batch(await insertVersion(env, idea.id, v, b, card));
       return json({ version: v });
@@ -381,6 +385,14 @@ async function route(req, env, dev, url) {
       await env.DB.prepare("INSERT INTO comments (id, idea_id, version, member_id, body, created_at, parent_id, card) VALUES (?, ?, ?, ?, ?, ?, ?, ?)")
         .bind(cid, idea.id, idea.current_version, m.id, text, now(), parent ? parent.id : null, card ? JSON.stringify({ items: card.items, counts: { own: card.own, accepted: card.accepted, open: card.open }, provider: card.provider, model: card.model, summary: card.summary }) : null).run();
       return json({ comment: { id: cid } });
+    }
+    // Done and cancelled are said by a person; without either, the version says raw or wip. A new version starts work again (above).
+    if (M === "PUT" && seg[2] === "status") {
+      if (!mine && !manages(m)) return fail("Only the idea's author, the owner and co-owners can change its status", 403);
+      const s = (await body(req)).status || null;
+      if (s !== null && s !== "done" && s !== "cancelled") return fail("Unknown status");
+      await env.DB.prepare("UPDATE ideas SET status = ? WHERE id = ?").bind(s, idea.id).run();
+      return json({ status: s });
     }
     // A web link for people without GrillIt: the idea's author, the owner and co-owners make it and turn it off
     if (seg[2] === "share" && (M === "POST" || M === "DELETE")) {

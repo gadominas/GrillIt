@@ -126,6 +126,17 @@ ok((await call("POST", "/join", { token: inv2, displayName: "Eve" }, secret(C)))
   ok((await call("PUT", `/ideas/${idea}/tldr`, { version: cur, tldr: { gist: "Mine now" } }, secret("7"))).s === 409, "a teammate can't replace it");
   ok((await call("PUT", `/ideas/${idea}/tldr`, { version: cur, tldr: { gist: "Rewritten" } }, secret(B))).s === 200, "the author can");
   if (cur > 1) ok((await call("PUT", `/ideas/${idea}/tldr`, { version: 1, tldr: { gist: "For v1" } }, secret("7"))).s === 200, "a teammate can write a version's first one"); }
+// 1.6.0: status: raw and wip come from the version; done and cancelled are said by a person
+{ const st = async (who) => (await call("GET", `/ideas/${idea}`, null, secret(who))).j.idea.status, put = (s, who) => call("PUT", `/ideas/${idea}/status`, { status: s }, secret(who));
+  ok((await st(B)) === null, "an idea starts without a set status: its version says raw or wip");
+  ok((await put("done", C)).s === 403 && (await put("done", "7")).s === 403, "outsiders and members who didn't write it can't set one");
+  ok((await put("done", B)).s === 200 && (await st("7")) === "done" && (await call("GET", `/channels/${ch}/ideas`, null, secret("7"))).j.ideas.find((x) => x.id === idea).status === "done", "the author marks it done, for everyone, in the list too");
+  ok((await call("GET", `/channels/${ch}/brief`, null, secret(B))).j.ideas.find((x) => x.id === idea).status === "done", "the AI's brief says so");
+  ok((await put("shipped", B)).s === 400 && (await st(B)) === "done", "an unknown status changes nothing");
+  await put("cancelled", B);
+  const v = (await call("POST", `/ideas/${idea}/versions`, { title: "Back again", body: "Another version.", card: card(4) }, secret(B))).j.version;
+  ok(v > 1 && (await st(B)) === null, "a new version puts a cancelled idea back to work");
+  await call("PUT", `/ideas/${idea}/tldr`, { version: v, tldr: { gist: "Rewritten" } }, secret(B)); }
 // 1.5.0: a web link that reads one idea without GrillIt
 { const get = async (path, method = "GET") => { const r = await worker.fetch(new Request(path.startsWith("http") ? path : BASE + path, { method }), env); return { s: r.status, h: r.headers, t: await r.text() }; };
   const before = (await call("GET", `/ideas/${idea}`, null, secret(B))).j.idea;
@@ -143,6 +154,7 @@ ok((await call("POST", "/join", { token: inv2, displayName: "Eve" }, secret(C)))
   exec("INSERT INTO comments (id, idea_id, version, member_id, body, created_at) SELECT 'cx', id, 1, author_id, 'TEAM-ONLY', 5 FROM ideas WHERE id = ?1", [idea], "run");
   const p = await get(link);
   ok(p.s === 200 && /text\/html/.test(p.h.get("content-type")) && /<li>one<\/li><li>two<\/li>/.test(p.t) && /What was decided[\s\S]*Where\?[\s\S]*There/.test(p.t) && /Still open[\s\S]*Who owns it\?/.test(p.t) && p.t.includes("Rewritten"), "anyone with it reads the TL;DR, the text, the decisions and what's open");
+  ok(/Work in progress/.test(p.t), "with where it stands");
   ok(!/<script/i.test(p.t) && p.t.includes("&lt;script&gt;") && /default-src 'none'/.test(p.h.get("content-security-policy")), "what people wrote is escaped, and the page may run no scripts");
   ok(!/TEAM-ONLY|Zebedee|SECRET-REC/.test(p.t) && !p.t.includes((await call("GET", "/me/channels", null, secret(B))).j.channels[0].name), "comments, who raised what, undecided suggestions and the channel stay with the team");
   ok(/noindex/.test(p.h.get("x-robots-tag")) && p.h.get("referrer-policy") === "no-referrer" && p.h.get("cache-control") === "no-store", "it isn't indexed, cached or passed on in a referrer");
@@ -191,7 +203,7 @@ ok((await call("PATCH", "/me", { displayName: "Bohdan P." }, secret(B))).s === 2
 // 1.1.0 migration: a database made from the 1.0 schema gets channels.context on the Worker's first request
 {
   const old = new DatabaseSync(":memory:");
-  old.exec(readFileSync(new URL("../schema.sql", import.meta.url), "utf8").replace(/,\n\s*context TEXT NOT NULL DEFAULT ''[^\n]*/, "").replace(/,\n\s*parent_id TEXT,[^\n]*\n\s*card TEXT[^\n]*/, "").replace(/\n\s*tldr TEXT,[^\n]*/, "").replace(/,\n\s*icon TEXT,[^\n]*\n\s*share_code TEXT[^\n]*/, ""));
+  old.exec(readFileSync(new URL("../schema.sql", import.meta.url), "utf8").replace(/,\n\s*context TEXT NOT NULL DEFAULT ''[^\n]*/, "").replace(/,\n\s*parent_id TEXT,[^\n]*\n\s*card TEXT[^\n]*/, "").replace(/\n\s*tldr TEXT,[^\n]*/, "").replace(/,\n\s*icon TEXT,[^\n]*\n\s*share_code TEXT,[^\n]*\n\s*status TEXT[^\n]*/, ""));
   ok(!old.prepare("PRAGMA table_info(channels)").all().some((c) => c.name === "context"), "a 1.0 database has no context column");
   const oldEnv = { DB: { prepare(q) { const st = { args: [], bind(...a) { st.args = a; return st; }, first: async () => old.prepare(q).get(...st.args) || null, all: async () => ({ results: old.prepare(q).all(...st.args) }), run: async () => ({ meta: { changes: Number(old.prepare(q).run(...st.args).changes) } }) }; return st; } } };
   const fresh = (await import("../src/index.js?migration")).default;
@@ -201,6 +213,7 @@ ok((await call("PATCH", "/me", { displayName: "Bohdan P." }, secret(B))).s === 2
   ok(old.prepare("PRAGMA table_info(versions)").all().some((c) => c.name === "tldr"), "and the 1.3.0 TL;DR column");
   ok(old.prepare("PRAGMA table_info(ideas)").all().some((c) => c.name === "icon"), "and the 1.4.0 icon column");
   ok(old.prepare("PRAGMA table_info(ideas)").all().some((c) => c.name === "share_code") && old.prepare("PRAGMA index_list(ideas)").all().some((c) => c.name === "ideas_by_share" && c.unique), "and the 1.5.0 web link column with its index");
+  ok(old.prepare("PRAGMA table_info(ideas)").all().some((c) => c.name === "status"), "and the 1.6.0 status column");
   ok((old.exec(readFileSync(new URL("../schema.sql", import.meta.url), "utf8")), true), "deploy.sh can apply schema.sql to it again");
   const again = (await import("../src/index.js?migration-again")).default;
   ok((await again.fetch(new Request(BASE + "/health"), oldEnv)).status === 200, "and a second Worker starts fine on the migrated database");
