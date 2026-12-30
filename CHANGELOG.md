@@ -2,6 +2,18 @@
 
 All notable changes to GrillIt. Generated from `releases.json`; edit that file, not this one.
 
+## 1.12.0 (2026-12-30): Share with a link
+
+- 🔗 **Ideas anyone can read**: Make a short web link: whoever has it reads the idea in a browser, without GrillIt or a password.
+- 🎙 **Voice waits for you**: It reads the question and the suggestion, then stops. You accept, answer or leave it open.
+- 🔒 **Turn a link off**: Two taps close it for good. Comments, votes and your channel are never on the page.
+
+**Changes**
+
+- The share icon under an idea now holds both the web link and the export for coding agents
+- Dictation opens only when you tap 🎤; the Listen for my answer setting is gone
+- Web links need the 1.5.0 server: re-run worker/deploy.sh
+
 ## 1.11.0 (2026-12-28): Always upright
 
 - 📱 **Always upright**: Turn your iPhone or iPad sideways and GrillIt stays upright in your hand, as if rotation were locked.

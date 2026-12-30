@@ -4,6 +4,33 @@
   "script": "GrillIt.js",
   "releases": [
     {
+      "version": "1.12.0",
+      "date": "2026-12-30",
+      "title": "Share with a link",
+      "highlights": [
+        {
+          "icon": "🔗",
+          "title": "Ideas anyone can read",
+          "text": "Make a short web link: whoever has it reads the idea in a browser, without GrillIt or a password."
+        },
+        {
+          "icon": "🎙",
+          "title": "Voice waits for you",
+          "text": "It reads the question and the suggestion, then stops. You accept, answer or leave it open."
+        },
+        {
+          "icon": "🔒",
+          "title": "Turn a link off",
+          "text": "Two taps close it for good. Comments, votes and your channel are never on the page."
+        }
+      ],
+      "changes": [
+        "The share icon under an idea now holds both the web link and the export for coding agents",
+        "Dictation opens only when you tap 🎤; the Listen for my answer setting is gone",
+        "Web links need the 1.5.0 server: re-run worker/deploy.sh"
+      ]
+    },
+    {
       "version": "1.11.0",
       "date": "2026-12-28",
       "title": "Always upright",
