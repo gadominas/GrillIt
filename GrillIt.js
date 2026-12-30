@@ -23,7 +23,7 @@
  */
 
 // This build's version. When releasing, bump it and add a matching entry to releases.json.
-const VERSION = '1.11.0';
+const VERSION = '1.12.0';
 const APP_ID = 'grillit';   // unique per app, never changes
 const REPO_RAW = 'https://raw.githubusercontent.com/gadominas/GrillIt/main/';
 const SCRIPT_FILE = 'GrillIt.js';   // the script's file name in the repository
@@ -1165,7 +1165,7 @@ function clientState() {
     cfgSchema: CONFIG.map(([title, items]) => ({ title, items })),
     settings: {
       aiProvider: settings.aiProvider, hasKey: !!aiKey(), checkUpdates: settings.checkUpdates !== false, showChanges: settings.showChanges !== false,
-      voiceMode: settings.voiceMode === true, voiceListen: settings.voiceListen !== false, autoTldr: settings.autoTldr !== false, autoIcons: settings.autoIcons !== false,
+      voiceMode: settings.voiceMode === true, autoTldr: settings.autoTldr !== false, autoIcons: settings.autoIcons !== false,
       hasOpenAI: !!keyFor("openai"), speechEngine: speechEngine(), ttsModel: settings.ttsModel, ttsVoice: settings.ttsVoice, ttsInstructions: settings.ttsInstructions,
       voiceURI: settings.voiceURI, voiceRate: settings.voiceRate, voicePitch: settings.voicePitch, voiceGender: settings.voiceGender,
       theme: settings.theme, density: settings.density, font: settings.font, textSize: settings.textSize,
@@ -1219,7 +1219,7 @@ async function handle(m) {
   const d = m.id && drafts[m.id];
   switch (m.type) {
     // ── shared: settings, AI configuration, updates ──
-    case "set": if (["theme", "density", "font", "textSize", "checkUpdates", "showChanges", "voiceMode", "voiceListen", "autoTldr", "autoIcons",
+    case "set": if (["theme", "density", "font", "textSize", "checkUpdates", "showChanges", "voiceMode", "autoTldr", "autoIcons",
       "voiceURI", "voiceRate", "voicePitch", "voiceGender", "speechEngine", "ttsModel", "ttsVoice", "ttsInstructions"].includes(m.k)) settings[m.k] = m.v; break;
     case "state": return push();
     case "wake": return syncDrafts() ? push() : undefined;   // back on screen: Siri may have answered questions meanwhile
@@ -1444,6 +1444,25 @@ async function handle(m) {
       lastExport = { name: mdName(v.title), md: ideaMarkdown(i, v, plan) };
       return call("onExport", m.idea, Object.assign({ plan: !!plan, error }, lastExport));
     }
+    // a web link: the idea to read in any browser, without GrillIt (1.12.0, server 1.5.0)
+    case "share-link": {
+      const i = cache.ideas[m.idea]; if (!i) return;
+      if (!i.share) {
+        try {
+          if (!(await serverAtLeast("1.5.0"))) return toast(`Your server is on GrillIt ${serverVer}: redeploy worker/ (worker/deploy.sh) to share web links`);
+          i.share = (await apiCall("POST", `/ideas/${encodeURIComponent(i.id)}/share`, {})).link || null;
+          if (cache.ideas[i.id]) cache.ideas[i.id].share = i.share;   // refreshed meanwhile
+        } catch (e) { return toast(errText(e)); }
+        finally { saveAll(); push(); }
+        if (!i.share) return;
+      }
+      return ShareSheet.present([i.share]);
+    }
+    case "share-stop": {
+      const i = cache.ideas[m.idea]; if (!i) return;
+      try { await apiCall("DELETE", `/ideas/${encodeURIComponent(i.id)}/share`); i.share = null; if (cache.ideas[i.id]) cache.ideas[i.id].share = null; toast("The link no longer opens the idea"); } catch (e) { toast(errText(e)); }
+      saveAll(); return push();
+    }
     case "export-save": if (lastExport) { try { const at = await DocumentPicker.exportString(lastExport.md, lastExport.name); if (at && at.length) toast("Saved " + lastExport.name); } catch (e) { startLog("export not saved: " + errText(e)); } } return;   // cancelled: nothing to say, but the log keeps a real failure
     case "export-share": if (lastExport) await ShareSheet.present([lastExport.md]); return;
     case "export-copy": if (lastExport) { Pasteboard.copy(lastExport.md); toast("Copied as Markdown"); } return;
@@ -1456,7 +1475,7 @@ async function handle(m) {
       saveAll();
       return call("onAsk", m.idea, res);
     }
-    // ── voice (1.6.0): the page read the question; now listen for the answer ──
+    // ── voice (1.6.0): 🎤 was tapped; listen for the answer ──
     case "voice-listen": {
       if (!d || d.state !== "asking" || !d.current || grillBusy[d.id]) return;
       let said = "";
@@ -1465,8 +1484,8 @@ async function handle(m) {
       const r = applyVoice(d, said);
       startLog(`voice: ${r.kind}${r.said ? " (" + r.said + ")" : ""}`);
       if (r.kind === "answered") { push(); return grillStep(d); }
-      if (r.kind === "repeat") return call("__voiceAgain", d.id, "");
-      if (r.kind === "finish") return d.items.length ? finishGrill(d) : call("__voiceAgain", d.id, "Answer at least one question first.");
+      if (r.kind === "repeat") return call("__voiceAgain", d.id);
+      if (r.kind === "finish") return d.items.length ? finishGrill(d) : call("__voiceHeard", "Answer at least one question first.");
       if (r.kind === "pause") { settings.voiceMode = false; saveAll(); push(); return call("__voiceHeard", "Voice paused. Your answers are saved."); }
       return call("__voiceHeard", "I didn't catch that. Tap 🎤 to answer by voice.");
     }
@@ -1657,9 +1676,8 @@ function clientApp() {
       <div class="srow"><div class="grow"><b>Server</b><small id="apimsg" class="muted" aria-live="polite">${sv.ready ? esc(sv.url.replace(/^https:\/\//, "")) : "Not set up: enter the address under Server, below"}</small></div><button class="sm" data-act="api-test" ${sv.ready ? "" : "disabled"}>Test connection</button></div>
       <div class="srow"><div class="grow"><b>This iPhone</b><small class="muted">${sv.registered ? "Device " + esc(sv.device) + " — its secret stays in the Keychain" : "Registers with the server on the first request"}</small></div><button class="sm" data-act="api-diag">Copy diagnostics</button></div>
       <h3 class="sec">Voice</h3>
-      <div class="srow"><div class="grow"><b>Read questions aloud</b><small class="muted">Each question and its recommendation</small></div><button class="switch ${S.settings.voiceMode ? "on" : ""}" data-act="toggle" data-v="voiceMode" aria-label="Read questions aloud"></button></div>
-      <div class="srow"><div class="grow"><b>Listen for my answer</b><small class="muted">Dictation opens after each question</small></div><button class="switch ${S.settings.voiceListen ? "on" : ""}" data-act="toggle" data-v="voiceListen" aria-label="Listen for my answer"></button></div>
-      <p class="hint vhint">Say “accept”, “leave it open”, “repeat”, “finish” or “stop”. Anything longer is saved as your own answer.</p>
+      <div class="srow"><div class="grow"><b>Read questions aloud</b><small class="muted">Each question and its recommendation, then it waits for you</small></div><button class="switch ${S.settings.voiceMode ? "on" : ""}" data-act="toggle" data-v="voiceMode" aria-label="Read questions aloud"></button></div>
+      <p class="hint vhint">Then tap an answer, or 🎤 to speak it. Say “accept”, “leave it open”, “repeat”, “finish” or “stop”. Anything longer is saved as your own answer.</p>
       <details class="siri"><summary><b>Hands-free with Siri</b><small class="muted">“Hey Siri, Grill my idea” carries on your latest grill without touching the phone</small></summary>
         <ol>
           <li>In <b>Shortcuts</b>, tap <b>+</b> and name the shortcut <b>Grill my idea</b>.</li>
@@ -1909,7 +1927,7 @@ function clientApp() {
     S = st;
     aiLoading.clear();
     if (nav.screen === "feed" && !chOf(nav.ch)) nav = { screen: "channels" };
-    render(); renderAI(); renderCfg(); renderCh(); renderCtxView(); if (ctxEdit && document.activeElement && document.activeElement.id !== "ctx") renderCtx();
+    render(); renderAI(); renderCfg(); renderCh(); renderCtxView(); if (exportId) { sharing = false; renderExport(); } if (ctxEdit && document.activeElement && document.activeElement.id !== "ctx") renderCtx();
   };
   window.onNav = n => {
     nav = n || { screen: "channels" };
@@ -2147,14 +2165,29 @@ function clientApp() {
   const focusHint = (own, idea) => own ? (idea ? "Your answers become a new version, on top of what is already decided." : "What you already answered stays.")
     : idea ? "With nothing chosen, it goes through what's still open and your team's comments." : "With nothing chosen, it carries on where it stopped.";
 
+  // ---- share (1.12.0): a web link to read the idea, and below it the export for a coding agent (1.9.0) ----
+  let sharing = false;   // the link is being made
+  function webLinkHTML(i) {
+    const what = "It shows the newest version: the text, TL;DR, decisions, what's still open and the author's name. Comments, votes and the channel stay private, but a question can name who raised it.";
+    if (i.canShare === undefined) return `<p class="hint">Web links need GrillIt server 1.5.0. Whoever runs your team's server updates it with worker/deploy.sh.</p>`;
+    if (!i.canShare) return `<p class="hint">Only the idea's author, the owner and co-owners can make a link.</p>`;
+    if (!i.share) return `<p class="hint">Anyone with the link can read this idea in a browser, without GrillIt or a password. ${what}</p>
+      <div class="acts-row"><button class="primary" data-act="share-link" ${sharing ? "disabled" : ""}>${sharing ? "Making the link…" : "Create a web link"}</button></div>`;
+    return `<p class="hint">Anyone with this link can read the idea. ${what}</p><p class="wlink">${esc(i.share.replace(/^https:\/\//, ""))}</p>
+      <div class="acts-row"><button class="primary" data-act="share-link">Share link</button><button class="sm" data-act="share-copy">Copy link</button><button class="sm danger" data-act="share-stop">${armed === "sl" ? "Confirm" : "Turn off"}</button></div>`;
+  }
+
   // ---- export for a coding agent (1.9.0) ----
   let exportId = "", exportV = 0, exportPlan = false, exported = null;
   function renderExport() {
     const el = $("#exportsheet"); el.classList.toggle("open", !!exportId); lockBody();
     if (!exportId) return;
-    const x = exported, key = S.settings.hasKey;
-    el.innerHTML = `<div class="sh-head"><h2>Export</h2><button class="link" data-act="export-close">Done</button></div><div class="sh-body">
-      <p class="hint">One Markdown file a coding agent can build from: the idea, what was decided, what is still open, and the team's discussion.</p>
+    const x = exported, key = S.settings.hasKey, i = S.ideas[exportId];
+    el.innerHTML = `<div class="sh-head"><h2>Share</h2><button class="link" data-act="export-close">Done</button></div><div class="sh-body">
+      <h3 class="sec">Web link</h3>
+      ${i ? webLinkHTML(i) : ""}
+      <h3 class="sec">For a coding agent</h3>
+      <p class="hint">One Markdown file it can build from: the idea, what was decided, what is still open, and the team's discussion.</p>
       ${key ? `<div class="srow"><div class="grow"><b>✦ Add an implementation plan</b><small class="muted">Tasks and checks, drafted by AI</small></div><button class="switch ${exportPlan ? "on" : ""}" data-act="export-plan" aria-label="Add an implementation plan"></button></div>` : `<p class="note">With an AI key, an implementation plan can be added: <b>Settings › AI settings</b>.</p>`}
       ${!x ? `<p class="tl-wait"><span class="busy-dot"></span>${exportPlan ? `✦ ${esc(PN[S.ai.provider])} is writing the plan…` : "Preparing…"}</p>` : `${x.error ? `<p class="err">${exportPlan && x.md ? "The plan didn't come: " : ""}${esc(x.error)}</p>` : ""}
       ${x.md ? `<div class="acts-row"><button class="primary" data-act="export-save">Save .md file</button><button class="sm" data-act="export-copy">Copy</button><button class="sm" data-act="export-share">Share text</button></div>
@@ -2263,11 +2296,11 @@ function clientApp() {
     // One compact row of icons (1.10.1): each says what it does to VoiceOver; Delete says Confirm in words before the second tap
     const n = all.length, tile = (act, icon, aria, cls = "") => `<button class="tile ${cls}" data-act="${act}" aria-label="${aria}">${icon}</button>`;
     const grill = !i.mine ? "" : S.settings.hasKey ? tile("focus-open", "🔥", "Grill further", "main") : tile("aiopen", "🔥", "Grilling needs an AI key: open AI settings", "nokey");
-    const actions = `<div class="i-top" role="toolbar" aria-label="Actions">${grill}<div class="vote"><button class="vb ${i.myVote === 1 ? "on" : ""}" data-act="vote" data-v="1" aria-label="Vote up">${UP}</button><b>${i.votes || 0}</b><button class="vb ${i.myVote === -1 ? "on" : ""}" data-act="vote" data-v="-1" aria-label="Vote down">${DOWN}</button></div>${tile("comment-go", T_CMT + (n ? `<i class="tn">${n}</i>` : ""), n ? `Go to the ${n} comment${n === 1 ? "" : "s"}` : "Write the first comment", i.mine ? "" : "main")}${tile("listenarticle", SPK, "Listen to the whole idea: text, decisions, open questions and comments")}${tile("export-open", T_EXP, "Export for coding agents")}${i.canDelete ? (armed === "di" ? tile("idea-del", "Confirm", "Confirm: delete this idea", "armed") : tile("idea-del", T_DEL, "Delete this idea", "danger")) : ""}</div>`;
+    const actions = `<div class="i-top" role="toolbar" aria-label="Actions">${grill}<div class="vote"><button class="vb ${i.myVote === 1 ? "on" : ""}" data-act="vote" data-v="1" aria-label="Vote up">${UP}</button><b>${i.votes || 0}</b><button class="vb ${i.myVote === -1 ? "on" : ""}" data-act="vote" data-v="-1" aria-label="Vote down">${DOWN}</button></div>${tile("comment-go", T_CMT + (n ? `<i class="tn">${n}</i>` : ""), n ? `Go to the ${n} comment${n === 1 ? "" : "s"}` : "Write the first comment", i.mine ? "" : "main")}${tile("listenarticle", SPK, "Listen to the whole idea: text, decisions, open questions and comments")}${tile("export-open", T_EXP, "Share: web link, or export for a coding agent")}${i.canDelete ? (armed === "di" ? tile("idea-del", "Confirm", "Confirm: delete this idea", "armed") : tile("idea-del", T_DEL, "Delete this idea", "danger")) : ""}</div>`;
     return `<article class="idea">
       <div class="i-h">${i.mine && S.settings.hasKey ? `<button class="i-ib" data-act="icon-new" aria-label="Pick another icon">${iconHTML(i, "big")}</button>` : iconHTML(i, "big")}<h2 class="i-t">${d && d.renamed ? `<ins class="d">${esc(v.title)}</ins>` : esc(v.title)}</h2></div>
       ${d && d.renamed ? `<p class="d-was">Renamed from <del class="d">${esc(d.prev.title)}</del></p>` : ""}
-      <p class="i-m muted">${esc(i.authorName)}${i.authorFormer ? " (former member)" : ""} · version ${v.version} of ${vs.length} · ${rel(v.createdAt)}</p>
+      <p class="i-m muted">${esc(i.authorName)}${i.authorFormer ? " (former member)" : ""} · version ${v.version} of ${vs.length} · ${rel(v.createdAt)}${i.share ? " · 🔗 web link on" : ""}</p>
       ${actions}
       ${verSeg}
       ${tldrHTML(i, v)}
@@ -2322,7 +2355,7 @@ function clientApp() {
          <p class="hint center">Leaving keeps this grill as a draft in the channel.</p>` : "";
     return `${head}${done}${body}${foot}`;
   }
-  const voiceSwitch = () => `<label class="dtog vtog"><span>🎙 Voice</span><button class="switch ${S.settings.voiceMode ? "on" : ""}" data-act="voice-toggle" aria-label="Read questions aloud and listen for answers"></button></label>`;
+  const voiceSwitch = () => `<label class="dtog vtog"><span>🎙 Voice</span><button class="switch ${S.settings.voiceMode ? "on" : ""}" data-act="voice-toggle" aria-label="Read questions aloud"></button></label>`;
   function render() {
     renderTop();
     const el = $("#view");
@@ -2434,7 +2467,7 @@ function clientApp() {
         S.settings.voiceMode = !S.settings.voiceMode; send("set", { k: "voiceMode", v: S.settings.voiceMode });
         if (!S.settings.voiceMode && tts.on) stopSpeaking();
         spokenKey = ""; render(); break;
-      case "voice-read": if (d && d.current) speakQuestion(d, false); break;
+      case "voice-read": if (d && d.current) speakQuestion(d); break;
       case "voice-mic": if (d) startListening(voiceKey(d)); break;
       case "ans-leave": if (d) { send("grill-answer", { id: d.id, kind: "open" }); d.state = "thinking"; render(); } break;
       case "ans-open-box": answerOpen = true; render(); setTimeout(() => { const x = $("#ga"); if (x) x.focus(); }, 50); break;
@@ -2477,6 +2510,9 @@ function clientApp() {
       }
       case "icon-new": t.classList.add("busy"); send("icon-new", { idea: nav.idea }); break;
       case "export-open": { const i = S.ideas[nav.idea], cv = i && shownVer(i); if (cv) { exportId = i.id; exportV = cv.version; exportPlan = false; loadExport(); $("#exportsheet").scrollTop = 0; } break; }
+      case "share-link": { const i = S.ideas[exportId]; if (i && !i.share) { sharing = true; renderExport(); } send("share-link", { idea: exportId }); break; }
+      case "share-copy": { const i = S.ideas[exportId]; if (i && i.share) send("copy", { text: i.share }); break; }
+      case "share-stop": if (armOnce("sl", renderExport)) send("share-stop", { idea: exportId }); break;
       case "export-close": exportId = ""; renderExport(); break;
       case "export-plan": exportPlan = !exportPlan; loadExport(); break;
       case "export-save": case "export-share": case "export-copy": send(act, {}); break;
@@ -2688,7 +2724,7 @@ function clientApp() {
   }
   function aiPlayPart() {
     const my = ++tts.token, part = tts.parts[tts.i];
-    if (!part) return readingDone();
+    if (!part) return stopSpeaking();
     tts.loading = !part.audio; renderPlayer();
     aiFetch(part).then(b64 => {
       if (my !== tts.token) return;
@@ -2712,16 +2748,14 @@ function clientApp() {
       if (my !== tts.token) return;
       const rest = tts.items.slice(part.k), label = tts.label;
       toast(`AI voice failed: ${String(err || "").slice(0, 70)}. Using the iPhone voice.`);
-      if (SYN && voices.length) speak(label, rest, "device", tts.kind, tts.then); else stopSpeaking();
+      if (SYN && voices.length) speak(label, rest, "device", tts.kind); else stopSpeaking();
     });
   }
   const playSoon = () => { clearTimeout(tts.timer); tts.timer = setTimeout(playPart, 60); };   // iOS needs a beat after cancel()
-  function readingDone() { const f = tts.then; stopSpeaking(); if (f) f(); }
-  function speak(label, items, engine, kind, then) {
+  function speak(label, items, engine, kind) {
     const ai = engine ? engine === "ai" : aiTTS();
     if (!ai && (!SYN || !voices.length)) {   // no Web Speech: hand the text to Scriptable's system voice
       send("speak", { text: items.map(x => clean(x.text || (x.paras || []).map(p => p.text).join(". "))).join(" ") });
-      if (then) setTimeout(then, Math.min(40000, 900 + items.map(x => x.text || (x.paras || []).map(p => p.text).join(" ")).join(" ").split(/\s+/).length * 380));   // about as long as the words take
       return toast("Reading aloud with the system voice");
     }
     stopSpeaking(true);
@@ -2729,7 +2763,7 @@ function clientApp() {
     audioOn(ai ? "media" : "speech");   // plays with the Ring/Silent switch on, too (audio-playback)
     tts.engine = ai ? "ai" : "device";
     tts.items = items; tts.label = label; tts.i = 0; tts.paused = false; tts.on = true;
-    tts.then = then || null; tts.kind = kind || ""; tts.id = (items[0] && items[0].id) || ""; tts.nowSeg = -1;
+    tts.kind = kind || ""; tts.id = (items[0] && items[0].id) || ""; tts.nowSeg = -1;
     const plan = buildPlan(items, ai);
     tts.parts = plan.parts; tts.segs = plan.segs; tts.total = plan.total; tts.pos = 0;
     if (!tts.parts.length) return stopSpeaking();
@@ -2739,7 +2773,7 @@ function clientApp() {
   function playPart() {
     if (tts.engine === "ai") return aiPlayPart();
     const my = ++tts.token, part = tts.parts[tts.i];
-    if (!part) return readingDone();
+    if (!part) return stopSpeaking();
     const u = new SpeechSynthesisUtterance(part.t), v = currentVoice();
     if (v) { u.voice = v; u.lang = v.lang; }
     u.rate = Number(S.settings.voiceRate) || 1; u.pitch = Number(S.settings.voicePitch) || 1;
@@ -2749,7 +2783,7 @@ function clientApp() {
     tts.pos = 0; SYN.speak(u); renderPlayer();
   }
   function stopSpeaking(quiet) {
-    tts.token++; tts.on = false; tts.then = null; tts.paused = false; tts.loading = false; clearTimeout(tts.timer);
+    tts.token++; tts.on = false; tts.paused = false; tts.loading = false; clearTimeout(tts.timer);
     au.onended = null; try { au.pause(); } catch (e) {}
     if (SYN) SYN.cancel();
     document.querySelectorAll(".rs-now,.rs-done").forEach(el => el.classList.remove("rs-now", "rs-done"));
@@ -2767,7 +2801,7 @@ function clientApp() {
   function skipItem() {
     if (!tts.on) return;
     const k = (tts.parts[tts.i] || {}).k, j = tts.parts.findIndex((p, n) => n > tts.i && p.k !== k);
-    if (j < 0) return readingDone();   // Next on a question: go straight to the answer
+    if (j < 0) return stopSpeaking();
     tts.token++; if (tts.engine === "ai") { au.onended = null; au.pause(); } else SYN.cancel();
     tts.i = j; tts.paused = false; playSoon();
   }
@@ -2946,11 +2980,10 @@ function clientApp() {
   const reading = (kind, id) => tts.on && tts.kind === kind && tts.id === id;
   const part = (kind, id, key, plain) => reading(kind, id) ? segSpans(sg => sg.key === key) || plain : plain;   // text shown in place, sentence by sentence while it is read
   function refreshInPlace() { if (tts.kind === "question" ? nav.screen === "grill" : (tts.kind === "tldr" || tts.kind === "article") && nav.screen === "idea") render(); }
-  function questionItems(d, listen, note) {
+  function questionItems(d) {
     const c = d.current, n = d.items.length + 1;
-    return [{ id: d.id, title: c.q, paras: [note ? { text: note } : null, { key: "n", text: `Question ${n}${c.raisedBy ? `, raised by ${c.raisedBy}` : ""}` }, { key: "q", text: c.q }, c.why ? { key: "why", text: c.why } : null,
-      c.rec ? { key: "by", text: `${d.provider || PN[S.ai.provider]} recommends` } : null, c.rec ? { key: "rec", text: c.rec } : null,
-      listen ? { key: "how", text: "Accept, leave it open, or give your own answer." } : null].filter(Boolean) }];
+    return [{ id: d.id, title: c.q, paras: [{ key: "n", text: `Question ${n}${c.raisedBy ? `, raised by ${c.raisedBy}` : ""}` }, { key: "q", text: c.q }, c.why ? { key: "why", text: c.why } : null,
+      c.rec ? { key: "by", text: `${d.provider || PN[S.ai.provider]} recommends` } : null, c.rec ? { key: "rec", text: c.rec } : null].filter(Boolean) }];
   }
   function tldrItems(i, v) {
     const t = v.tldr, open = ((v.card || {}).items || []).find(x => x.src === "open");
@@ -2970,7 +3003,8 @@ function clientApp() {
   };
   const ideaReading = (id, v) => ideaBlocks(v.body).map((b, k) => b.li ? `<ul>${b.li.map((x, j) => `<li>${part("article", id, `b${k}-${j}`, esc(x))}</li>`).join("")}</ul>` : `<p>${part("article", id, "b" + k, esc(b.p))}</p>`).join("");
 
-  // ── voice mode (GrillIt): read-aloud reads the question; when it reaches the end, dictation takes the answer ──
+  // ── voice mode (GrillIt): read-aloud reads each new question and its recommendation, then stops (1.12.0). The author decides
+  // what comes next: Accept, My answer, Leave open, or 🎤, the only thing that opens dictation ──
   let spokenKey = "", readKey = "", listening = false, listenKey = "";   // listening counts only for the question it began on
   const voiceKey = d => d.state === "asking" && d.current ? `${d.id}:${d.items.length}:${d.current.q}` : `${d.id}:${d.state}`;
   const grillDraft = () => nav.screen === "grill" ? S.drafts.find(x => x.id === nav.draft) : null;
@@ -2980,19 +3014,19 @@ function clientApp() {
     if (tts.on) stopSpeaking(); else audioOff();
     listening = true; listenKey = key; render(); send("voice-listen", { id: d.id });
   }
-  function speakQuestion(d, listen, note) {
-    const k = readKey = spokenKey = voiceKey(d); listening = false;
-    speak(d.title, questionItems(d, listen, note), undefined, "question", listen ? () => startListening(k) : null);
+  function speakQuestion(d) {
+    readKey = spokenKey = voiceKey(d); listening = false;
+    speak(d.title, questionItems(d), undefined, "question");
   }
   function voiceAfterRender() {   // after each render: a new question is read once; one that is gone is no longer read
     const d = grillDraft();
     if (tts.on && tts.kind === "question" && (!d || voiceKey(d) !== readKey)) stopSpeaking();
     if (!d) { spokenKey = ""; listening = false; return; }
     if (!S.settings.voiceMode || voiceKey(d) === spokenKey) return;
-    if (d.state === "asking" && d.current) speakQuestion(d, S.settings.voiceListen);
+    if (d.state === "asking" && d.current) speakQuestion(d);
     else if (d.state === "review") { spokenKey = voiceKey(d); speak(d.title, [{ title: "Ready to check", text: d.replyTo ? `Your answer to ${d.replyTo.author} is written. Check it, then post it.` : "Your write-up is ready. Check it, then post it." }]); }
   }
-  window.__voiceAgain = (id, note) => { const d = grillDraft(); if (d && d.id === id && d.state === "asking") speakQuestion(d, true, note); };
+  window.__voiceAgain = id => { listening = false; render(); const d = grillDraft(); if (d && d.id === id && d.state === "asking") speakQuestion(d); };   // "repeat": read it again, and stop
   window.__voiceHeard = msg => { listening = false; render(); if (msg) toast(msg); };
 
   applyLook(); render(); renderBp();
@@ -3401,6 +3435,7 @@ body.fab.playing #toast{bottom:calc(var(--sab) + 172px)}
 @media (prefers-reduced-motion:reduce){.i-ib.busy .idic{animation:none;opacity:.6}}
 /* Grill further and Export (1.9.0) */
 #focussheet,#exportsheet{z-index:12}
+.wlink{margin:10px 0 0;padding:12px 14px;border-radius:12px;background:var(--sheet);border:1px solid var(--rule);font:600 calc(14.5px * var(--ts))/1.45 ui-monospace,Menlo,monospace;color:var(--ink);overflow-wrap:anywhere;-webkit-user-select:text;user-select:text}
 .fchips{display:flex;flex-wrap:wrap;gap:8px;margin:12px 0 18px}
 .fchips .chip{padding:9px 14px;border-radius:18px;border:1.5px solid var(--rule);background:var(--sheet);color:var(--ink-2);font-size:calc(14.5px * var(--ts));font-weight:600}
 .fchips .chip.on{background:var(--signal);border-color:var(--signal);color:var(--paper)}
@@ -3754,7 +3789,7 @@ window.__bridge = function (m) { var url = "grillit://a?d=" + encodeURIComponent
 <div id="ctxsheet" class="sheet" aria-label="Edit what this channel is for"></div>
 <div id="asksheet" class="sheet" aria-label="Ask AI about this idea"></div>
 <div id="focussheet" class="sheet" aria-label="Grill further"></div>
-<div id="exportsheet" class="sheet" aria-label="Export for coding agents"></div>
+<div id="exportsheet" class="sheet" aria-label="Share"></div>
 <div id="logsheet" class="sheet" aria-label="What's happening"></div>
 <!-- Read aloud (app-blueprints · read-aloud 1.2.4) -->
 <div id="readsheet" class="sheet" aria-label="Text being read"></div>

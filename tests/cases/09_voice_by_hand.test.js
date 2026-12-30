@@ -1,4 +1,4 @@
-// 09 voice by hand: 🔊 reads the question without listening; 🎤 listens; "say that again" repeats and listens again,
+// 09 voice by hand: 🔊 reads the question without listening; 🎤 listens; "say that again" repeats and stops,
 // "leave it open" leaves it open, and silence answers nothing and says so.
 const { scenario, ai } = require(process.env.TESTKIT || '../../../app-blueprints/testkit');
 const { server } = require('../fixtures');
@@ -44,10 +44,13 @@ scenario('voice by hand: 🔊 reads, 🎤 listens; "repeat" and "leave it open"'
   a.tap('[data-act="voice-read"]');
   await a.until(() => said.length, 2000, 'the question read');
   t.check(/first real user/.test(said.join(' ')) && !a.log.dictations.length, '🔊 reads it without listening');
-  a.say('Say that again', 'leave it open');   // the repeat listens again by itself, so both answers wait in line
+  a.say('Say that again', 'leave it open');
+  a.tap('[data-act="voice-mic"]');
+  await a.until(() => said.filter((x) => /^Question 1\./.test(x)).length === 2, 4000, 'the question again');
+  t.check(!(await a.within(() => a.log.dictations.length > 1, 1200)) && !a.$('.listening'), '"Say that again" repeats the question, without opening dictation');
   a.tap('[data-act="voice-mic"]');
   await a.until(() => /key pays/.test(a.text('.gq-q') || ''), 6000, 'question 2');
-  t.check(said.filter((x) => /^Question 1\./.test(x)).length === 2 && a.log.dictations.length === 2, '"Say that again" repeats the question and listens again');
+  t.check(said.filter((x) => /^Question 1\./.test(x)).length === 2 && a.log.dictations.length === 2, 'one dictation per tap');
   t.check(items(a).length === 1 && items(a)[0].src === 'open', 'answering nothing itself; "leave it open" then leaves it open');
   a.tap('[data-act="voice-mic"]');   // nothing said
   await a.until(() => /didn't catch that/.test(a.text('#toast') || ''), 4000, 'the message');

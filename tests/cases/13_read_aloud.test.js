@@ -27,17 +27,19 @@ scenario('read aloud: the AI voice, highlighting, the player and its settings', 
   await a.until(() => a.$('#nt'), 2000, 'the form'); a.type('#nt', 'Shared cache'); a.type('#nb', 'Pipelines rebuild the same modules on every run.'); a.tap('[data-act="grill-start"]');
   await a.until(() => a.$('.gq-q'), 6000, 'the question');
 
-  t.step('A. A question in the AI voice, then dictation');
+  t.step('A. A question in the AI voice, then nothing by itself');
   a.say('accept');
   a.tap('[data-act="voice-toggle"]');
   await a.until(() => played.length === 1, 6000, 'the AI voice playing');
   t.check(speech[0].model === 'gpt-4o-mini-tts' && speech[0].voice === 'coral' && /Where does the cache live\?/.test(speech[0].input) && /OpenAI recommends\. In the storage/.test(speech[0].input), 'with an OpenAI key, OpenAI\'s voice reads it, without a setting');
   t.check(!said.length && !a.$('#player').hidden && /Question/.test(a.text('#plMode')) && /✦ AI voice/.test(a.text('#plSub')), 'the player says QUESTION and ✦ AI voice');
   t.check(!!a.$('.gq-q .rs') && !!a.$('.rec .rs'), 'the question on screen is ready to be highlighted');
-  t.check(!a.log.dictations.length, 'dictation waits until it has been read');
   a.win().__au.onended();
+  await a.until(() => a.$('#player').hidden, 3000, 'the end of the reading');
+  t.check(!(await a.within(() => a.log.dictations.length, 1500)) && /Where does the cache live/.test(a.text('.gq-q')), 'read to the end, it stops: no dictation');
+  a.tap('[data-act="voice-mic"]');
   await a.until(() => a.$('#rt'), 8000, 'the write-up, after "accept"');
-  t.check(a.log.dictations.length === 1, 'then listens, and "accept" is taken');
+  t.check(a.log.dictations.length === 1, '🎤 listens once, and "accept" is taken');
   a.tap('[data-act="voice-toggle"]');
   a.tap('[data-act="grill-post"]');
   await a.until(() => a.$('.tl-gist') && a.$('#player').hidden, 8000, 'the TL;DR');
