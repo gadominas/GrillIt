@@ -31,7 +31,7 @@ Write the idea down. Answer the AI's hard questions. Post it with its grill card
 ## Screenshots
 
 <p align="center">
-  <img src="docs/screenshots/01-feed.png" width="31%" alt="A channel called Platform ideas with four ideas, each showing how many answers were the author's own, how many were accepted AI recommendations and how many are still open.">
+  <img src="docs/screenshots/01-feed.png" width="31%" alt="A channel called Platform ideas with four ideas, marked WIP, Done, Raw and Cancelled, each showing how many answers were the author's own, how many were accepted AI recommendations and how many are still open.">
   <img src="docs/screenshots/02-grill.png" width="31%" alt="A grill in progress: question 4 asks how to know the buddy month worked, with Claude's recommended answer and the buttons Accept, My answer and Leave open.">
   <img src="docs/screenshots/03-card.png" width="31%" alt="An idea's grill card on version 2: the new open item about cache ownership first, then the author's answers and accepted AI recommendations, each new, reworded or settled question marked, with what it said before">
 </p>
@@ -81,6 +81,7 @@ Write the idea down. Answer the AI's hard questions. Post it with its grill card
 - **Ready for a coding agent.** Export an idea as one Markdown file that keeps what was decided, what is still open and what was only discussed apart, with an optional implementation plan.
 - **Ask instead of reading.** **✦ Ask AI** answers questions about an idea from its text, grill card, comments and channel, with follow-ups. Only you see the conversation.
 - **Hear the grill.** 🎙 Voice reads each question and its recommended answer aloud in a natural AI voice, then waits: you accept, leave it open, or give your own answer, typed or spoken. With a Siri shortcut, “Hey Siri, Grill my idea” carries on your grill without touching the phone.
+- **See where every idea stands.** Raw at version 1, WIP from version 2, then Done when it's implemented, or Cancelled: on every card in the channel.
 - **Share with a link.** Anyone with it reads the idea in a browser: no app, no account, no password. Turn it off whenever you like.
 - **Answer a challenge with a grill.** On your own idea, tap **Grill this** on a teammate's comment: a short grill about that comment alone, then an answer drafted from your decisions, posted under the comment with its grill card.
 - **See what changed.** Tap between an idea's versions and the changes from the one before are highlighted: words added and removed, a renamed title, new, reworded and settled questions on the grill card. **Show changes** turns it off.
@@ -123,7 +124,7 @@ What else you need:
 | Get the gist of an idea | Open it: the **TL;DR** comes first, the full idea under it. **Listen to TL;DR** reads it aloud and the speaker icon under the title (**Whole idea**) reads everything: the text, the decisions, the open questions and the comments (**Next** skips a part), each sentence highlighted as it's read. On an older idea, **✦ Write the TL;DR** makes it for everyone; the author can **Rewrite** it |
 | Ask about an idea | The round **✦** button (**Ask AI**) floats over the idea while you read. Pick a suggested question or type your own, then follow up |
 | Grill by voice | Turn on **🎙 Voice** at the top of a grill (or Settings › Voice). Each question and its recommendation are read aloud, then GrillIt waits for you: tap **Accept**, **My answer** or **Leave open**, or **🎤 Answer by voice** and say **accept**, **leave it open**, **repeat**, **finish**, **stop**, or just your answer. **Listen to question** reads one question without voice mode. For hands-free, set up the Siri shortcut below |
-| Share an idea outside the team | Tap the share icon (an arrow out of a box) under the idea's title, then **Create a web link**. Whoever has the link reads the newest version in a browser: the text, TL;DR, decisions, what's still open and the author's name. **Turn off** closes the link for good. The idea's author, the owner and co-owners can do it; it needs server 1.5.0 |
+| Share an idea outside the team | Tap the share icon (an arrow out of a box) under the idea's title, then **Create a web link**. Whoever has the link reads the newest version in a browser: the text, TL;DR, status, decisions, what's still open and the author's name. **Turn off** closes the link for good. The idea's author, the owner and co-owners can do it; it needs server 1.5.0 |
 | Comment or vote | Both are in the row of icons under the title: the arrows vote, and the speech bubble jumps to the comments (or opens the field when there are none yet) |
 | Answer a comment with a grill | On your own idea, tap **🔥 Grill this** under a teammate's comment. The AI asks only what you need to answer it (at most 6 questions; Settings › Grilling), drafts the answer from your decisions, and you edit and **Post the answer**: it appears under the comment as a grilled answer, with its card behind **Show the grill**. Your next regrill sees the comment as answered |
 | See what a regrill changed | Open an idea with more than one version and tap **v2**, **v3**…: added words are green, removed ones struck through, and the grill card marks New, Reworded, Settled and Changed questions. **Show changes** beside the versions (or Settings › Appearance) turns the highlights off |
@@ -136,6 +137,7 @@ What else you need:
 | Hand an idea to a coding agent | The same share icon, **For a coding agent**: **Save .md file**, **Copy** or **Share text**. **✦ Add an implementation plan** adds tasks and checks, drafted by AI and labelled as not reviewed |
 | Undo an answer | In a grill, open **answered** and tap **Undo the last answer** |
 | Hand a channel over | Make someone a co-owner. When the owner leaves, the longest-standing co-owner becomes owner |
+| Mark an idea done or cancelled | Tap the status under its title (**Raw** or **WIP**) and pick **Done** or **Cancelled**. The idea's author, the owner and co-owners can. Raw and WIP follow the version by themselves, and posting a new version puts a done or cancelled idea back to WIP. A cancelled idea stays in the list, crossed out. Marking needs server 1.6.0 |
 | Remove something | Authors delete their whole idea; owners and co-owners can delete any idea or comment. Deleting is permanent |
 
 ### Hands-free with Siri
