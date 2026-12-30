@@ -1,5 +1,6 @@
 // GrillIt's one-minute promo film (app-blueprints repo-site PROMO.md): Alex, from the site's story, has a rough idea
-// and no wish to write a long document or sit through a meeting about it. The app's part is the real GrillIt.js in the
+// and no wish to write a long document or sit through a meeting about it. Built for GrillIt 1.13.0: the last chapter
+// shares a web link (1.12.0), opens the export for a coding agent and marks the idea Done (1.13.0). The app's part is the real GrillIt.js in the
 // Scriptable emulator on the real server code with the invented team (scenario.js), and the AI's answers scripted in
 // video.js, with a pause like a model's. The natural voice (1.8.0) is OpenAI's speech with a demo key: the take gets
 // silent MP3s as long as the words would take, so the player and the highlighting run as on the phone; the film's
@@ -53,8 +54,8 @@ module.exports = {
   cover: { shots: ['listen', { id: 'grill', at: 0.3 }] },   // the site's poster: the front phone, then the one behind (promo.js › cover)
   site: {
     headline: 'Alex pitches an idea in a minute',
-    lead: 'A rough idea, three sharp questions, and a write-up his team can read or listen to. Then one file a coding agent can build from. No long document, and no meeting.',
-    label: 'Alex writes a rough idea for a backend guild; GrillIt asks him three questions, writes it up from his answers, and he posts it to his team. A natural voice reads the TL;DR aloud, he can grill it further on cost or security, and he exports it for a coding agent',
+    lead: 'A rough idea, three sharp questions, and a write-up his team can read or listen to. Then a web link anyone can read, one file a coding agent can build from, and Done when the guild is running. No long document, and no meeting.',
+    label: 'Alex writes a rough idea for a backend guild; GrillIt asks him three questions, writes it up from his answers, and he posts it to his team. A natural voice reads the TL;DR aloud, he can grill it further on cost or security, he makes a web link and exports it for a coding agent, and when the guild is running he marks the idea Done',
     note: 'GrillIt\'s real screens, recorded in the Scriptable emulator with an invented team and the AI\'s answers scripted. The voice is synthetic. Not affiliated with Anthropic, OpenAI or Cloudflare.',
   },
   intro: { question: 'Got an idea for your team,<br>but it\'s still half-baked?', vo: 'Got an idea for your team, but it\'s still half-baked? Meet GrillIt.', cue: 'Meet' },
@@ -87,8 +88,8 @@ module.exports = {
         await h.type('#ga', 'Count cross-team reviews, and ask both teams at week 12.', 12);
         await h.tap('[data-act="ans-own"]', 0);
       } },
-    { id: 'post', kick: 'Share', title: 'Written up, and shared.', line: 'His answers become a post; the team sees how it was grilled.', min: 7,
-      vo: 'It writes it up from his answers, and he posts it. The team sees what he answered, accepted and left open.',
+    { id: 'post', kick: 'Share', title: 'Written up, and shared.', line: 'His answers become a post; the team sees how it was grilled.', min: 6,
+      vo: 'It writes it up, and he posts it. The team sees what he answered, accepted and left open.',
       run: async (h) => {
         await h.until('!!document.querySelector("#rt")', 20000);
         await h.wait(700); await h.scrollTo(260, 900);
@@ -99,14 +100,14 @@ module.exports = {
         await h.scrollTo(y, 1500);
       } },
     { id: 'listen', kick: 'Listen', title: 'Read, or listen.', line: 'A natural voice reads the TL;DR, the sentence being read lit up.', min: 6,
-      vo: 'His team can just listen to the TL;DR in a natural voice, each sentence lit up as it\'s read.',
+      vo: 'His team can listen to the TL;DR in a natural voice, each sentence lit up as it\'s read.',
       run: async (h) => {
         const y = await h.page.evaluate(() => { const g = document.querySelector('.tldr'); return g ? g.getBoundingClientRect().top + scrollY - 70 : 0; });
         await h.scrollTo(y, 800);
         await h.tap('[data-act="listentldr"]', 0);   // the title is read first, then the gist lights up as the voice says so
       } },
     { id: 'further', kick: 'Grill further', title: 'Grill further, his way.', line: 'Aim the next questions at cost, security, or his own words.', min: 5,
-      vo: 'Need more? He can grill it further, aimed at cost or security.',
+      vo: 'Need more? He grills it further, aimed at cost or security.',
       run: async (h) => {
         await h.tap('[data-act="plstop"]', 200);
         await h.scrollTo(0, 700);
@@ -115,12 +116,22 @@ module.exports = {
         await h.tap('#focussheet [data-v="cost"]', 400);
         await h.tap('#focussheet [data-v="security"]', 0);
       } },
-    { id: 'export', kick: 'Export', title: 'Ready for a coding agent.', line: 'One Markdown file: decided, open and discussed, kept apart.', min: 6,
-      vo: 'And when it\'s settled, he exports it for a coding agent.',
+    { id: 'export', kick: 'Finish', title: 'A link, a file, and Done.', line: 'A web link anyone can read, one file for a coding agent, and a status the team sees.', min: 7,
+      vo: 'When it\'s settled, he shares a web link, and exports it for a coding agent. Once the guild is running, he marks it Done.',
       run: async (h) => {
-        await h.tap('#focussheet [data-act="focus-close"]', 500);
-        await h.tap('.i-top [data-act="export-open"]', 0);
-        await h.until('!!document.querySelector("#exportsheet .mdprev")', 8000);
+        await h.tap('#focussheet [data-act="focus-close"]', 400);
+        await h.tap('.i-top [data-act="export-open"]', 300);
+        await h.at(word('export', 'link') - 500);
+        await h.tap('#exportsheet [data-act="share-link"]', 0);
+        await h.until('!!document.querySelector("#exportsheet .wlink")', 8000);
+        await h.at(word('export', 'coding') - 1300);   // the link stays in view, the file for a coding agent under it
+        await h.scrollIn('document.querySelector("#exportsheet")', 'document.querySelector("#exportsheet .wlink")', 90, 1000);
+        await h.at(word('export', 'running') - 600);
+        await h.tap('#exportsheet [data-act="export-close"]', 400);
+        await h.scrollTo(0, 400);
+        await h.tap('[data-act="st-open"]', 200);
+        await h.at(word('export', 'marks') - 300);
+        await h.tap('.st-pick [data-act="st-set"][data-v="done"]', 0);
       } },
   ],
   outro: {
