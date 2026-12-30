@@ -2,6 +2,18 @@
 
 All notable changes to GrillIt. Generated from `releases.json`; edit that file, not this one.
 
+## 1.13.0 (2026-12-30): Where every idea stands
+
+- 🚦 **A status on every card**: Raw for a first version, WIP from the second: it follows the version, so there's nothing to update.
+- ✅ **Mark it Done**: When an idea is implemented, tap its status and pick Done. Your whole team sees it.
+- ✖️ **Cancel without deleting**: A cancelled idea stays in the list, crossed out. A new version brings it back to work.
+
+**Changes**
+
+- The status is also on the web link's page and in the export for coding agents
+- The AI knows which other ideas in the channel are done or cancelled
+- Done and Cancelled need the 1.6.0 server: re-run worker/deploy.sh
+
 ## 1.12.0 (2026-12-30): Share with a link
 
 - 🔗 **Ideas anyone can read**: Make a short web link: whoever has it reads the idea in a browser, without GrillIt or a password.
